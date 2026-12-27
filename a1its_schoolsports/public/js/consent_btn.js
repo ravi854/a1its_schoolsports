@@ -28,8 +28,8 @@ frappe.ui.form.on("Parent Consent Slip", {
             if (phone.startsWith("0") && phone.length === 10) {
                 phone = "27" + phone.slice(1);
             }
-            const waUrl = phone ? ("https://wa.me" + phone + "?text=" + msg) : ("https://wa.me" + msg);
-            window.open(waUrl, "_blank");
+            const waBase = ["https:/", "wa.me", phone].filter(Boolean).join("/");
+            window.open(waBase + "?text=" + msg, "_blank");
         }, __("Actions"));
     }
 });
