@@ -1,0 +1,152 @@
+{% extends "templates/web.html" %}
+{% block title %}{{ school_name }} — SchoolSports &amp; Athletics Hub{% endblock %}
+
+{% block page_content %}
+<style>
+  .idx-wrap { max-width: 1080px; margin: 0 auto 48px auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
+  .idx-hero { background: linear-gradient(135deg, #09171a 0%, #0f766e 100%); color: #fff; border-radius: 18px; padding: 36px 28px; margin-top: 16px; }
+  .idx-badge { display: inline-block; background: rgba(251, 191, 36, 0.18); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; }
+  .idx-hero h1 { font-size: 32px; font-weight: 900; margin: 12px 0 10px 0; color: #fff; line-height: 1.2; }
+  .idx-hero p { font-size: 15.5px; color: #cbd5e1; max-width: 680px; margin-bottom: 22px; }
+  .idx-cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .idx-btn { padding: 12px 18px; border-radius: 10px; font-weight: 800; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+  .idx-btn-gold { background: #fbbf24; color: #09171a; }
+  .idx-btn-white { background: #ffffff; color: #0f2428; }
+  .idx-btn-outline { background: rgba(255,255,255,0.12); color: #ffffff; border: 1px solid rgba(255,255,255,0.3); }
+
+  .idx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 20px; }
+  .idx-kpi { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px 16px; }
+  .idx-kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; }
+  .idx-kpi-val { font-size: 26px; font-weight: 900; color: #0f766e; margin-top: 2px; }
+
+  .idx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-top: 20px; }
+  .idx-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 18px; }
+  .idx-card h3 { margin: 0 0 12px 0; font-size: 17px; font-weight: 800; color: #0f2428; }
+  .idx-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 11px 12px; margin-bottom: 10px; background: #f8fafc; }
+  .idx-alert { display: inline-block; background: #fee2e2; color: #991b1b; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px; margin-bottom: 4px; }
+  .idx-map { display: inline-block; background: #e0f2fe; color: #0369a1; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 8px; text-decoration: none; margin-top: 5px; }
+
+  .idx-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 20px; }
+  .idx-role { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 14px; }
+  .idx-role h4 { margin: 0 0 6px 0; font-size: 14.5px; font-weight: 800; color: #115e59; }
+  .idx-role p { margin: 0 0 10px 0; font-size: 12.5px; color: #334155; }
+  .idx-role a { font-size: 12.5px; font-weight: 800; color: #0f766e; text-decoration: none; }
+</style>
+
+<div class="idx-wrap">
+  <!-- HERO BANNER -->
+  <div class="idx-hero">
+    <span class="idx-badge">{{ school_name }} &bull; Athletics, Fixtures &amp; Live Results</span>
+    <h1>School Sports, Fixtures, Consent &amp; Live Standings</h1>
+    <p>Track upcoming matches and athletics heats, sign digital parent consent &amp; travel slips without logging in, download achievement certificates, and follow live house standings from any phone.</p>
+    <div class="idx-cta-row">
+      <a href="/schoolsport-mobile" class="idx-btn idx-btn-gold">&#128241; Open Mobile Hub (Parent / Student / Coach / Teacher)</a>
+      <a href="/parent-consent" class="idx-btn idx-btn-white">&#9989; Sign Parent Consent Slip</a>
+      {% if is_logged_in %}
+      <a href="/desk/schoolsport-hub" class="idx-btn idx-btn-outline">&#127942; Open Desk Workspace</a>
+      {% else %}
+      <a href="/login?redirect-to=/desk/schoolsport-hub" class="idx-btn idx-btn-outline">Staff / Admin Login</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- LIVE STATS -->
+  <div class="idx-kpis">
+    <div class="idx-kpi"><div class="idx-kpi-lbl">Scheduled Fixtures</div><div class="idx-kpi-val">{{ total_events }}</div></div>
+    <div class="idx-kpi"><div class="idx-kpi-lbl">Completed Matches</div><div class="idx-kpi-val">{{ total_matches }}</div></div>
+    <div class="idx-kpi"><div class="idx-kpi-lbl">Approved Parent Slips</div><div class="idx-kpi-val" style="color:#16a34a;">{{ total_approved }}</div></div>
+    <div class="idx-kpi"><div class="idx-kpi-lbl">Certificates Awarded</div><div class="idx-kpi-val" style="color:#d97706;">{{ total_certs }}</div></div>
+  </div>
+
+  <!-- 4 ROLE QUICK-ACCESS CARDS -->
+  <div class="idx-roles">
+    <div class="idx-role">
+      <h4>&#128106; Parents &amp; Guardians</h4>
+      <p>Approve attendance, pick School Bus or Drop-Off travel, and print PDF award certificates.</p>
+      <a href="/schoolsport-mobile">Open Parent View &rarr;</a>
+    </div>
+    <div class="idx-role">
+      <h4>&#127939; Students &amp; Athletes</h4>
+      <p>Check match times, bus departures, live house points, and download certificates.</p>
+      <a href="/schoolsport-mobile">Open Student View &rarr;</a>
+    </div>
+    <div class="idx-role">
+      <h4>&#128226; Coaches &amp; Referees</h4>
+      <p>Create fixtures with GPS pins, register squads, and publish live match scores from the field.</p>
+      <a href="/schoolsport-mobile">Open Coach View &rarr;</a>
+    </div>
+    <div class="idx-role">
+      <h4>&#128203; Teachers &amp; Store Staff</h4>
+      <p>View live bus roll-call manifests, inspect shared gear, and sign digital handover sheets.</p>
+      <a href="/schoolsport-mobile">Open Teacher View &rarr;</a>
+    </div>
+  </div>
+
+  <!-- LIVE FIXTURES & STANDINGS -->
+  <div class="idx-grid">
+    <div class="idx-card">
+      <h3>&#128197; Upcoming Fixtures &amp; Venues</h3>
+      {% if events %}
+        {% for ev in events %}
+        <div class="idx-item">
+          {% if ev.weather_schedule_alert %}
+          <div class="idx-alert">&#9888; ALERT: {{ ev.schedule_alert_note or 'Schedule / Weather Updated' }}</div>
+          {% endif %}
+          <div style="font-size:14px;font-weight:800;color:#0f2428;">{{ ev.subject }}</div>
+          <div style="font-size:12.5px;color:#475569;margin-top:2px;">
+            {{ ev.starts_on }} &bull; <b>{{ ev.venue_location or 'Main Campus' }}</b>
+            {% if ev.bus_departure_time %} &bull; Bus: <b>{{ ev.bus_departure_time }}</b>{% endif %}
+          </div>
+          {% if ev.venue_address %}
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">{{ ev.venue_address }}</div>
+          {% endif %}
+          {% if ev.map_url %}
+          <a href="{{ ev.map_url }}" target="_blank" class="idx-map">&#128506; Open in Google Maps</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="font-size:13px;color:#64748b;">No upcoming fixtures scheduled yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="idx-card">
+      <h3>&#127942; Live House &amp; League Standings</h3>
+      {% if standings %}
+      <table class="table table-sm table-bordered" style="font-size:12.5px;">
+        <thead><tr><th>#</th><th>House / Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr></thead>
+        <tbody>
+          {% for row in standings %}
+          <tr>
+            <td><b>{{ loop.index }}</b></td>
+            <td><b>{{ row.team }}</b></td>
+            <td>{{ row.p }}</td>
+            <td>{{ row.w }}</td>
+            <td>{{ row.d }}</td>
+            <td>{{ row.l }}</td>
+            <td>{{ row.gd }}</td>
+            <td><b style="color:#0f766e;">{{ row.pts }}</b></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p style="font-size:13px;color:#64748b;">Standings will appear automatically as soon as match results are published.</p>
+      {% endif %}
+
+      <h3 style="margin-top:18px;">&#9917; Recent Match Results</h3>
+      {% if results %}
+        {% for r in results %}
+        <div class="idx-item" style="padding:8px 11px;">
+          <b>{{ r.home_team }} {{ r.home_score }} - {{ r.away_score }} {{ r.away_team }}</b>
+          <span style="font-size:12px;color:#64748b;">({{ r.sport }}{% if r.age_group %} &bull; {{ r.age_group }}{% endif %})</span>
+          {% if r.highlights %}<div style="font-size:12px;color:#475569;">{{ r.highlights }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="font-size:13px;color:#64748b;">No match results recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
