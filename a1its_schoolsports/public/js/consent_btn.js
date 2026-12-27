@@ -1,4 +1,18 @@
 frappe.ui.form.on("Parent Consent Slip", {
+    student(frm) {
+        if (!frm.doc.student) return;
+        frappe.call({
+            method: "a1its_schoolsports.www.parent_consent.fetch_student_guardian_details",
+            args: { student_id: frm.doc.student },
+            callback(r) {
+                const info = r.message || {};
+                if (info.guardian_name) frm.set_value("guardian_name", info.guardian_name);
+                if (info.guardian_mobile) frm.set_value("guardian_mobile", info.guardian_mobile);
+                if (info.guardian_email) frm.set_value("guardian_email", info.guardian_email);
+            }
+        });
+    },
+
     refresh(frm) {
         if (frm.is_new()) return;
         frm.add_custom_button(__("Send Consent Link (WhatsApp)"), () => {

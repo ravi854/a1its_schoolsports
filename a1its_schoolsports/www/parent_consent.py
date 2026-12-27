@@ -12,9 +12,62 @@ def sign_math(ts, ans):
     key = str(frappe.local.conf.get("encryption_key") or "sport-consent-key").encode()
     return hmac.new(key, f"{int(ts)}:{int(ans)}".encode(), hashlib.sha256).hexdigest()[:20]
 
+@frappe.whitelist()
+def fetch_student_guardian_details(student_id):
+    g_name, g_email, g_mobile = "", "", ""
+    if not student_id or not frappe.db.exists("DocType", "Student") or not frappe.db.exists("Student", student_id):
+        return {"guardian_name": g_name, "guardian_email": g_email, "guardian_mobile": g_mobile}
+
+    st = frappe.get_doc("Student", student_id)
+    st_email = (getattr(st, "student_email_id", None) or "").strip()
+    st_mobile = (getattr(st, "student_mobile_number", None) or "").strip()
+
+    # Check child table 'guardians' (Student Guardian)
+    guardian_rows = getattr(st, "guardians", None) or []
+    if not guardian_rows and frappe.db.exists("DocType", "Student Guardian"):
+        guardian_rows = frappe.get_all(
+            "Student Guardian",
+            filters={"parent": student_id, "parenttype": "Student"},
+            fields=["guardian", "guardian_name"],
+            order_by="idx asc",
+        )
+
+    for row in guardian_rows:
+        g_id = row.get("guardian") if isinstance(row, dict) else getattr(row, "guardian", None)
+        r_name = (row.get("guardian_name") if isinstance(row, dict) else getattr(row, "guardian_name", None)) or ""
+        g_name = r_name.strip()
+        if g_id and frappe.db.exists("Guardian", g_id):
+            g_doc = frappe.get_doc("Guardian", g_id)
+            g_name = g_name or (getattr(g_doc, "guardian_name", None) or "").strip()
+            g_email = (getattr(g_doc, "email_address", None) or getattr(g_doc, "email_id", None) or "").strip()
+            g_mobile = (getattr(g_doc, "mobile_number", None) or getattr(g_doc, "mobile_no", None) or "").strip()
+            break
+
+    # Fallback: check Guardian table directly if linked by student field
+    if not g_name and frappe.db.exists("DocType", "Guardian") and frappe.db.has_column("Guardian", "student"):
+        g_rec = frappe.db.get_value("Guardian", {"student": student_id}, ["guardian_name", "email_address", "mobile_number"], as_dict=True)
+        if g_rec:
+            g_name = (g_rec.get("guardian_name") or "").strip()
+            g_email = (g_rec.get("email_address") or "").strip()
+            g_mobile = (g_rec.get("mobile_number") or "").strip()
+
+    return {
+        "guardian_name": g_name,
+        "guardian_email": g_email or st_email,
+        "guardian_mobile": g_mobile or st_mobile,
+    }
+
 def assign_slip_token(doc, method=None):
     if doc.name and not doc.consent_token:
         doc.consent_token = make_token(doc.name)
+    if doc.student and (not doc.guardian_name or not doc.guardian_mobile or not doc.guardian_email):
+        info = fetch_student_guardian_details(doc.student)
+        if not doc.guardian_name and info.get("guardian_name"):
+            doc.guardian_name = info["guardian_name"]
+        if not doc.guardian_mobile and info.get("guardian_mobile"):
+            doc.guardian_mobile = info["guardian_mobile"]
+        if not doc.guardian_email and info.get("guardian_email"):
+            doc.guardian_email = info["guardian_email"]
 
 @frappe.whitelist(allow_guest=True)
 def find_slip(slip_id, student_id, hp="", ans="", ts="", sig=""):
