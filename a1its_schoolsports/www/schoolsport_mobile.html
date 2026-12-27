@@ -21,6 +21,9 @@
   .ssm-tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
   .ssm-sec-bar { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .ssm-st-list { max-height: 165px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 9px; padding: 8px 10px; background: #f8fafc; margin-bottom: 8px; font-size: 13px; }
+  .ssm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .ssm-chip { background: #ccfbf1; color: #115e59; border: 1px solid #5eead4; border-radius: 16px; padding: 3px 10px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+  .ssm-chip button { border: none; background: transparent; color: #0f766e; font-weight: 900; cursor: pointer; padding: 0; font-size: 14px; line-height: 1; }
   .ssm-subtabs { display: flex; gap: 6px; margin-bottom: 10px; }
   .ssm-subtab { flex: 1; padding: 8px 6px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; font-weight: 700; font-size: 12px; cursor: pointer; color: #334155; }
   .ssm-subtab.active { background: #0f766e; color: #fff; border-color: #0f766e; }
@@ -114,8 +117,9 @@
           <select id="ev-group" class="ssm-in"><option value="">-- Age Group / Squad --</option></select>
         </div>
         <label style="font-size:12px;font-weight:700;color:#334155;">Or Tick Individual Students:</label>
-        <input id="ev-st-filter" class="ssm-in" style="height:36px;font-size:13px;" placeholder="Filter students...">
-        <div id="ev-st-list" class="ssm-st-list"></div>
+        <div id="ev-st-chips" class="ssm-chips"></div>
+        <input id="ev-st-filter" class="ssm-in" style="height:36px;font-size:13px;" placeholder="Type 2+ letters of student name or ID...">
+        <div id="ev-st-list" class="ssm-st-list"><div class="text-muted">Type at least 2 characters (or choose a House/Squad above) to search up to 15 students.</div></div>
         <label style="display:block;font-size:12.5px;margin-bottom:8px;cursor:pointer;">
           <input type="checkbox" id="ev-genslips" checked> Auto-generate Parent Consent Slips for added students
         </label>
@@ -133,8 +137,9 @@
         <select id="ap-event" class="ssm-in"><option value="">-- Select Event * --</option></select>
         <select id="ap-group" class="ssm-in"><option value="">-- Add Entire Age Group / Squad (Optional) --</option></select>
         <label style="font-size:12px;font-weight:700;color:#334155;">Select Individual Students:</label>
-        <input id="ap-st-filter" class="ssm-in" style="height:36px;font-size:13px;" placeholder="Filter students...">
-        <div id="ap-st-list" class="ssm-st-list"></div>
+        <div id="ap-st-chips" class="ssm-chips"></div>
+        <input id="ap-st-filter" class="ssm-in" style="height:36px;font-size:13px;" placeholder="Type 2+ letters of student name or ID...">
+        <div id="ap-st-list" class="ssm-st-list"><div class="text-muted">Type at least 2 characters (or select an Age Group above) to search up to 15 students.</div></div>
         <label style="display:block;font-size:12.5px;margin-bottom:8px;cursor:pointer;">
           <input type="checkbox" id="ap-genslips" checked> Auto-generate Parent Consent Slips for added students
         </label>
@@ -163,7 +168,9 @@
     const Q_TEXT = "{{ q_text }}";
     const Q_TS = "{{ q_ts }}";
     const Q_SIG = "{{ q_sig }}";
-    let ALL_STUDENTS = [];
+    const SEL_EV = new Map();
+    const SEL_AP = new Map();
+    let searchTimer = null;
 
     document.querySelectorAll(".ssm-tab").forEach((b) => {
         b.onclick = () => {
@@ -191,16 +198,60 @@
         return fallback;
     };
 
-    const renderStudentCheckboxes = (containerId, clsName, queryText) => {
-        const q = (queryText || "").trim().toLowerCase();
-        const filtered = q ? ALL_STUDENTS.filter((s) => `${s.name} ${s.student_name}`.toLowerCase().includes(q)) : ALL_STUDENTS;
-        document.getElementById(containerId).innerHTML = filtered.length
-            ? filtered.map((s) => `<label style="display:block;margin-bottom:4px;cursor:pointer;"><input type="checkbox" class="${clsName}" value="${esc(s.name)}"> <b>${esc(s.student_name || s.name)}</b> <small class="text-muted">(${esc(s.name)})</small></label>`).join("")
-            : `<div class="text-muted">No matching students found.</div>`;
+    const renderChips = (mode) => {
+        const map = mode === "ev" ? SEL_EV : SEL_AP;
+        const box = document.getElementById(mode === "ev" ? "ev-st-chips" : "ap-st-chips");
+        box.innerHTML = Array.from(map.entries()).map(([id, label]) =>
+            `<span class="ssm-chip">${esc(label)} <button type="button" onclick="toggleMobileStudent('${mode}','${esc(id)}','${esc(label)}',false)">&times;</button></span>`
+        ).join("");
     };
 
-    document.getElementById("ev-st-filter").oninput = (e) => renderStudentCheckboxes("ev-st-list", "ev-st-chk", e.target.value);
-    document.getElementById("ap-st-filter").oninput = (e) => renderStudentCheckboxes("ap-st-list", "ap-st-chk", e.target.value);
+    window.toggleMobileStudent = (mode, id, label, checked) => {
+        const map = mode === "ev" ? SEL_EV : SEL_AP;
+        if (checked) map.set(id, label);
+        else map.delete(id);
+        renderChips(mode);
+        const chk = document.querySelector(`input[data-mode="${mode}"][value="${CSS.escape(id)}"]`);
+        if (chk) chk.checked = checked;
+    };
+
+    const queryMobileStudents = (mode) => {
+        const q = (document.getElementById(mode === "ev" ? "ev-st-filter" : "ap-st-filter").value || "").trim();
+        const house = mode === "ev" ? (document.getElementById("ev-house").value || "") : "";
+        const group = (document.getElementById(mode === "ev" ? "ev-group" : "ap-group").value || "");
+        const listEl = document.getElementById(mode === "ev" ? "ev-st-list" : "ap-st-list");
+        const map = mode === "ev" ? SEL_EV : SEL_AP;
+
+        if (q.length < 2 && !house && !group) {
+            listEl.innerHTML = `<div class="text-muted">Type at least 2 characters (or choose a House/Squad above) to search up to 15 students.</div>`;
+            return;
+        }
+        listEl.innerHTML = `<div class="text-muted">Searching...</div>`;
+        const params = new URLSearchParams({ query: q, house: house, group: group });
+        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.search_mobile_students?" + params)
+            .then((r) => r.json())
+            .then((d) => {
+                const rows = d.message || [];
+                listEl.innerHTML = rows.length
+                    ? rows.map((s) => {
+                        const lbl = s.student_name || s.name;
+                        const isChk = map.has(s.name) ? "checked" : "";
+                        return `<label style="display:block;margin-bottom:4px;cursor:pointer;"><input type="checkbox" data-mode="${mode}" value="${esc(s.name)}" ${isChk} onchange="toggleMobileStudent('${mode}','${esc(s.name)}','${esc(lbl)}',this.checked)"> <b>${esc(lbl)}</b> <small class="text-muted">(${esc(s.name)})</small></label>`;
+                    }).join("")
+                    : `<div class="text-muted">No students matched "${esc(q)}".</div>`;
+            });
+    };
+
+    const debounceSearch = (mode) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => queryMobileStudents(mode), 260);
+    };
+
+    document.getElementById("ev-st-filter").oninput = () => debounceSearch("ev");
+    document.getElementById("ev-house").onchange = () => queryMobileStudents("ev");
+    document.getElementById("ev-group").onchange = () => queryMobileStudents("ev");
+    document.getElementById("ap-st-filter").oninput = () => debounceSearch("ap");
+    document.getElementById("ap-group").onchange = () => queryMobileStudents("ap");
 
     window.saveSlipMobile = (id, tok, dec) => {
         const g = (document.getElementById("gn-" + id)?.value || "").trim();
@@ -232,9 +283,7 @@
             .then((r) => r.json())
             .then((d) => {
                 const m = d.message || {};
-                ALL_STUDENTS = m.students || [];
-                renderStudentCheckboxes("ev-st-list", "ev-st-chk", document.getElementById("ev-st-filter").value);
-                renderStudentCheckboxes("ap-st-list", "ap-st-chk", document.getElementById("ap-st-filter").value);
+
 
                 // Populate dropdowns
                 const houses = m.houses || [];
@@ -312,7 +361,7 @@
     document.getElementById("ev-create-btn").onclick = () => {
         const ans = (document.getElementById("ev-ans")?.value || "").trim();
         if (!ans) return alert("Please solve the Anti-Spam Security Check first.");
-        const checked = Array.from(document.querySelectorAll(".ev-st-chk:checked")).map((el) => el.value);
+        const checked = Array.from(SEL_EV.keys());
         const q = new URLSearchParams({
             subject: document.getElementById("ev-subj").value,
             sport: document.getElementById("ev-sport").value,
@@ -334,7 +383,7 @@
             .then((d) => {
                 if (d.message && d.message.ok) {
                     alert(`Event ${d.message.event_name} created! (${d.message.slips_created} consent slip(s) generated)`);
-                    document.getElementById("ev-subj").value = "";
+                    document.getElementById("ev-subj").value = ""; SEL_EV.clear(); renderChips("ev");
                     document.getElementById("ev-ans").value = "";
                     refreshMobile();
                 } else {
@@ -347,7 +396,7 @@
     document.getElementById("ap-save-btn").onclick = () => {
         const ans = (document.getElementById("ap-ans")?.value || "").trim();
         if (!ans) return alert("Please solve the Anti-Spam Security Check first.");
-        const checked = Array.from(document.querySelectorAll(".ap-st-chk:checked")).map((el) => el.value);
+        const checked = Array.from(SEL_AP.keys());
         const q = new URLSearchParams({
             event_name: document.getElementById("ap-event").value,
             student_group: document.getElementById("ap-group").value,
@@ -364,7 +413,7 @@
             .then((d) => {
                 if (d.message && d.message.ok) {
                     alert(`Added ${d.message.added} participant(s) & generated ${d.message.slips_created} consent slip(s)!`);
-                    document.getElementById("ap-ans").value = "";
+                    document.getElementById("ap-ans").value = ""; SEL_AP.clear(); renderChips("ap");
                     refreshMobile();
                 } else {
                     alert(parseErr(d, "Could not add participants. Check Event selection, PIN & Security Check."));

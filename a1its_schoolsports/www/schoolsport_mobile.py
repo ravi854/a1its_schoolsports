@@ -65,6 +65,56 @@ def get_context(context):
     context.q_sig = _sign_challenge(ts, a + b)
 
 @frappe.whitelist(allow_guest=True)
+def search_mobile_students(query="", house="", group=""):
+    _check_rate_limit("st_search", limit=90, window=600)
+    q = (query or "").strip()[:50]
+    house = (house or "").strip()[:60]
+    group = (group or "").strip()[:60]
+
+    if len(q) < 2 and not house and not group:
+        return []
+    if not frappe.db.exists("DocType", "Student"):
+        return []
+
+    orig_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        candidate_ids = None
+        if group and frappe.db.exists("DocType", "Student Group") and frappe.db.exists("Student Group", group):
+            sg_doc = frappe.get_doc("Student Group", group)
+            candidate_ids = {s.student for s in (getattr(sg_doc, "students", None) or []) if getattr(s, "active", 1) and getattr(s, "student", None)}
+            if not candidate_ids:
+                return []
+
+        if house and frappe.db.exists("DocType", "Student Batch Name"):
+            st_meta = frappe.get_meta("Student")
+            batch_field = next((fn for fn in ("student_batch_name", "batch", "sports_house") if st_meta.has_field(fn)), None)
+            if batch_field:
+                h_ids = set(frappe.get_all("Student", filters={"enabled": 1, batch_field: house}, pluck="name", limit_page_length=500))
+                candidate_ids = h_ids if candidate_ids is None else (candidate_ids & h_ids)
+                if not candidate_ids:
+                    return []
+
+        filters = {"enabled": 1}
+        if candidate_ids is not None:
+            filters["name"] = ["in", list(candidate_ids)]
+
+        or_filters = None
+        if len(q) >= 2:
+            or_filters = {"student_name": ["like", f"%{q}%"], "name": ["like", f"%{q}%"]}
+
+        return frappe.get_all(
+            "Student",
+            filters=filters,
+            or_filters=or_filters,
+            fields=["name", "student_name"],
+            order_by="student_name asc",
+            limit_page_length=15,
+        )
+    finally:
+        frappe.set_user(orig_user)
+
+@frappe.whitelist(allow_guest=True)
 def get_mobile_feed(search=""):
     _check_rate_limit("feed", limit=60, window=600)
     q = (search or "").strip().lower()[:60]
@@ -78,11 +128,8 @@ def get_mobile_feed(search=""):
                 ev_fields.append(f)
 
         events = frappe.get_all("Event", filters={"status": ["!=", "Cancelled"]}, fields=ev_fields, order_by="starts_on desc", limit_page_length=40)
-
-        # Lookup lists for Mobile Event Creation & Participant Picker
         houses = frappe.get_all("Student Batch Name", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Batch Name") else []
         groups = frappe.get_all("Student Group", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Group") else []
-        students = frappe.get_all("Student", filters={"enabled": 1}, fields=["name", "student_name"], order_by="student_name asc", limit_page_length=300) if frappe.db.exists("DocType", "Student") else []
 
         results, standings = [], []
         if frappe.db.exists("DocType", "Sports Match Result"):
@@ -144,7 +191,6 @@ def get_mobile_feed(search=""):
             "events": events,
             "houses": houses,
             "groups": groups,
-            "students": students,
             "results": results,
             "standings": standings,
             "slips": slips,
