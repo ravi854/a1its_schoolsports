@@ -109,7 +109,7 @@
                 const bus = man.filter((x) => x.consent_status === "Attending - Approved" && (x.travel_arrangement || "").includes("Bus")).length;
                 document.getElementById("t-summary").textContent = `Total Athletes: ${man.length} | School Bus Riders: ${bus}`;
                 document.getElementById("t-manifest").innerHTML = man.map((x) => `<div class="ssm-card"><b>${esc(x.student_name)}</b> &mdash; <b>${esc(x.consent_status)}</b> (${esc(x.travel_arrangement || "Pending")})</div>`).join("") || `<div style="font-size:13px;color:#64748b;">No slips yet.</div>`;
-                document.getElementById("t-gear").innerHTML = (m.gear || []).map((g) => `<div class="ssm-card"><b>${esc(g.item_name)}</b> (${g.qty} ${esc(g.uom)}) &bull; Coach: <b>${esc(g.coach)}</b> &bull; <b>${esc(g.status)}</b></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No gear issued yet.</div>`;
+                document.getElementById("t-gear").innerHTML = (m.gear || []).map((g) => `<div class="ssm-card"><div style="display:flex;justify-content:space-between;align-items:center;"><b>${esc(g.item_name)} (${g.qty} ${esc(g.uom)})</b><span class="ssm-tag" style="background:${g.status === 'Issued Out' ? '#fee2e2;color:#991b1b' : '#dcfce7;color:#166534'}">${esc(g.status)}</span></div><div style="font-size:12px;color:#475569;margin-top:4px;">Coach: <b>${esc(g.coach)}</b> &bull; ${esc(g.purpose || '')}</div><div style="font-size:11.5px;color:#0f766e;font-weight:700;margin-top:2px;">&#128197; ${esc(g.posting_date || '')} at ${esc(g.posting_time || '')} (${esc(g.name)})</div></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No gear issued yet.</div>`;
             });
     };
     document.getElementById("ssm-go").onclick = refreshMobile;

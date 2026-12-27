@@ -79,13 +79,14 @@ def get_mobile_feed(search=""):
         gear = []
         if frappe.get_meta("Stock Entry").has_field("issued_to_coach"):
             gear = frappe.db.sql("""
-                SELECT se.name, COALESCE(se.issued_to_coach, '-') AS coach,
+                SELECT se.name, se.posting_date, LEFT(CAST(se.posting_time AS CHAR), 5) AS posting_time,
+                       se.purpose, COALESCE(se.issued_to_coach, '-') AS coach,
                        CASE WHEN se.purpose = 'Material Receipt' THEN 'Returned to Store' ELSE COALESCE(NULLIF(se.gear_return_status, ''), 'Issued Out') END AS status,
                        sed.item_name, sed.qty, sed.uom
                 FROM `tabStock Entry` se
                 INNER JOIN `tabStock Entry Detail` sed ON sed.parent = se.name
                 WHERE se.docstatus = 1 AND (COALESCE(se.issued_to_coach, '') != '' OR COALESCE(se.sports_event_ref, '') != '')
-                ORDER BY se.posting_date DESC, se.name DESC
+                ORDER BY se.posting_date DESC, se.posting_time DESC, se.name DESC
                 LIMIT 30
             """, as_dict=True)
 
