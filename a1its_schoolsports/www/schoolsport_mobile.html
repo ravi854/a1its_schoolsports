@@ -1,0 +1,142 @@
+{% extends "templates/web.html" %}
+{% block title %}{{ school_name }} — SchoolSport Mobile{% endblock %}
+{% block page_content %}
+<style>
+  .ssm-wrap { max-width: 560px; margin: 0 auto 36px auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
+  .ssm-hero { background: linear-gradient(135deg, #09171a 0%, #0f766e 100%); color: #fff; padding: 18px 16px 14px 16px; border-radius: 0 0 18px 18px; }
+  .ssm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; background: rgba(0,0,0,0.25); padding: 4px; border-radius: 12px; }
+  .ssm-tab { border: none; background: transparent; color: #cbd5e1; font-weight: 700; font-size: 12.5px; padding: 9px 4px; border-radius: 9px; cursor: pointer; }
+  .ssm-tab.active { background: #fff; color: #0f2428; }
+  .ssm-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 14px; margin: 12px 10px 0 10px; }
+  .ssm-box h4 { margin: 0 0 10px 0; font-size: 15px; font-weight: 800; color: #0f2428; }
+  .ssm-view { display: none; }
+  .ssm-view.active { display: block; }
+  .ssm-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; margin-bottom: 9px; background: #f8fafc; }
+  .ssm-in { width: 100%; height: 42px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 0 11px; font-size: 14px; margin-bottom: 8px; }
+  .ssm-btn { border: none; border-radius: 9px; padding: 10px 14px; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+  .ssm-teal { background: #0f766e; color: #fff; width: 100%; }
+  .ssm-green { background: #16a34a; color: #fff; }
+  .ssm-red { background: #dc2626; color: #fff; }
+  .ssm-tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+</style>
+<div class="ssm-wrap">
+  <div class="ssm-hero">
+    <div style="font-size:11px;font-weight:700;color:#99f6e4;text-transform:uppercase;">{{ school_name }}</div>
+    <h2 style="margin:3px 0;font-size:20px;font-weight:900;color:#fff;">SchoolSport Mobile Hub</h2>
+    <div class="ssm-tabs">
+      <button type="button" class="ssm-tab active" data-v="parent">Parent</button>
+      <button type="button" class="ssm-tab" data-v="student">Student</button>
+      <button type="button" class="ssm-tab" data-v="coach">Coach</button>
+      <button type="button" class="ssm-tab" data-v="teacher">Teacher</button>
+    </div>
+  </div>
+  <div class="ssm-box">
+    <div style="display:flex;gap:8px;">
+      <input id="ssm-q" class="ssm-in" style="margin-bottom:0;" placeholder="Search Student Name, ID, Mobile, or House...">
+      <button type="button" id="ssm-go" class="ssm-btn ssm-teal" style="width:auto;">Search</button>
+    </div>
+  </div>
+  <div class="ssm-view active" id="view-parent">
+    <div class="ssm-box"><h4>Digital Consent &amp; Travel Slips</h4><div id="p-slips"><div style="font-size:13px;color:#64748b;">Search your child's name or mobile above.</div></div></div>
+    <div class="ssm-box"><h4>Upcoming Fixtures &amp; Weather Updates</h4><div id="p-events"></div></div>
+    <div class="ssm-box"><h4>Child's Sports Certificates</h4><div id="p-certs"><div style="font-size:13px;color:#64748b;">Search your child's name above to download PDF certificates.</div></div></div>
+  </div>
+  <div class="ssm-view" id="view-student">
+    <div class="ssm-box"><h4>My Upcoming Races, Matches &amp; Bus Times</h4><div id="s-events"></div></div>
+    <div class="ssm-box"><h4>Live House &amp; League Standings</h4><div id="s-standings"></div></div>
+    <div class="ssm-box"><h4>My Achievement Certificates</h4><div id="s-certs"></div></div>
+  </div>
+  <div class="ssm-view" id="view-coach">
+    <div class="ssm-box">
+      <h4>Record Live Match / Track Score</h4>
+      <select id="c-sport" class="ssm-in"><option>Hockey</option><option>Athletics</option><option>Netball</option><option>Rugby</option><option>Soccer</option><option>Swimming</option><option>Cricket</option><option>Other</option></select>
+      <input id="c-age" class="ssm-in" placeholder="Age Bracket (e.g. Under-15)">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input id="c-ht" class="ssm-in" placeholder="Home Team / House *">
+        <input id="c-at" class="ssm-in" placeholder="Away Team / House *">
+        <input type="number" id="c-hs" class="ssm-in" value="0">
+        <input type="number" id="c-as" class="ssm-in" value="0">
+      </div>
+      <input id="c-note" class="ssm-in" placeholder="Goal Scorers / Race Time / Notes">
+      {% if require_coach_pin %}<input type="password" id="c-pin" class="ssm-in" inputmode="numeric" placeholder="Coach Security PIN *">{% endif %}
+      <button type="button" id="c-post" class="ssm-btn ssm-teal">Publish Score &amp; Update Standings</button>
+    </div>
+    <div class="ssm-box"><h4>Live House &amp; League Standings</h4><div id="c-standings"></div></div>
+    <div class="ssm-box"><h4>Recent Match Results</h4><div id="c-results"></div></div>
+  </div>
+  <div class="ssm-view" id="view-teacher">
+    <div class="ssm-box"><h4>Bus &amp; Travel Roll-Call Manifest</h4><div id="t-summary" style="font-size:12.5px;font-weight:700;color:#0f766e;margin-bottom:8px;"></div><div id="t-manifest"></div></div>
+    <div class="ssm-box"><h4>Sports Equipment Issued to Coaches</h4><div id="t-gear"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+    document.querySelectorAll(".ssm-tab").forEach((b) => {
+        b.onclick = () => {
+            document.querySelectorAll(".ssm-tab").forEach((x) => x.classList.remove("active"));
+            document.querySelectorAll(".ssm-view").forEach((x) => x.classList.remove("active"));
+            b.classList.add("active");
+            document.getElementById("view-" + b.dataset.v).classList.add("active");
+        };
+    });
+    const esc = (v) => String(v || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    window.saveSlipMobile = (id, tok, dec) => {
+        const g = (document.getElementById("gn-" + id)?.value || "").trim();
+        if (!g) return alert("Enter Guardian Full Name.");
+        const q = new URLSearchParams({ slip_id: id, token: tok, decision: dec, guardian_name: g, travel_mode: document.getElementById("gt-" + id)?.value || "School Bus (Round Trip)" });
+        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.submit_mobile_consent?" + q).then((r) => r.json()).then((d) => { if (d.message && d.message.ok) refreshMobile(); });
+    };
+    const refreshMobile = () => {
+        const q = (document.getElementById("ssm-q").value || "").trim();
+        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.get_mobile_feed?search=" + encodeURIComponent(q))
+            .then((r) => r.json())
+            .then((d) => {
+                const m = d.message || {};
+                const evHtml = (m.events || []).map((e) => `<div class="ssm-card">${e.weather_schedule_alert ? `<div class="ssm-tag" style="background:#fee2e2;color:#991b1b;margin-bottom:4px;">ALERT: ${esc(e.schedule_alert_note || "Schedule Updated")}</div>` : ""}<div><b>${esc(e.subject)}</b></div><div style="font-size:12px;color:#475569;">${esc(e.starts_on)} &bull; ${esc(e.venue_location || "Campus")}</div></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No upcoming fixtures.</div>`;
+                document.getElementById("p-events").innerHTML = evHtml; document.getElementById("s-events").innerHTML = evHtml;
+                const stHtml = (m.standings || []).length ? `<table class="table table-sm table-bordered" style="font-size:12px;margin:0;"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr></thead><tbody>${m.standings.map((r, i) => `<tr><td><b>${i+1}</b></td><td><b>${esc(r.team)}</b></td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gd}</td><td><b style="color:#0f766e;">${r.pts}</b></td></tr>`).join("")}</tbody></table>` : `<div style="font-size:13px;color:#64748b;">No match results yet.</div>`;
+                document.getElementById("s-standings").innerHTML = stHtml; document.getElementById("c-standings").innerHTML = stHtml;
+                const certHtml = (m.certs || []).map((c) => `<div class="ssm-card" style="display:flex;justify-content:space-between;align-items:center;"><div><b>${esc(c.achievement_title)}</b><div style="font-size:12px;color:#475569;">${esc(c.student_name)}</div></div><a href="${c.print_url}" target="_blank" class="ssm-btn ssm-teal" style="width:auto;padding:6px 10px;font-size:12px;">PDF</a></div>`).join("") || `<div style="font-size:13px;color:#64748b;">Search student name above.</div>`;
+                document.getElementById("p-certs").innerHTML = certHtml; document.getElementById("s-certs").innerHTML = certHtml;
+                if (q) {
+                    document.getElementById("p-slips").innerHTML = (m.slips || []).map((s) => {
+                        const pend = s.consent_status === "Pending";
+                        return `<div class="ssm-card"><b>${esc(s.student_name)}</b> (${esc(s.consent_status)})<div style="font-size:12px;margin:4px 0;">Fixture: <b>${esc(s.ev_title || s.event_ref)}</b></div>${pend ? `<input id="gn-${esc(s.name)}" class="ssm-in" placeholder="Guardian Name *" value="${esc(s.guardian_name || "")}"><select id="gt-${esc(s.name)}" class="ssm-in"><option>School Bus (Round Trip)</option><option>Parent Drop-Off &amp; Pick-Up</option><option>Private Lift Club</option><option>Own Transport</option></select><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="ssm-btn ssm-green" onclick="saveSlipMobile('${esc(s.name)}','${esc(s.token)}','Attending - Approved')">Approve</button><button class="ssm-btn ssm-red" onclick="saveSlipMobile('${esc(s.name)}','${esc(s.token)}','Not Attending - Declined')">Decline</button></div>` : `<div style="font-size:12px;color:#166534;">Travel: <b>${esc(s.travel_arrangement)}</b></div>`}</div>`;
+                    }).join("") || `<div style="font-size:13px;color:#64748b;">No slips matched.</div>`;
+                }
+                document.getElementById("c-results").innerHTML = (m.results || []).map((r) => `<div class="ssm-card"><b>${esc(r.home_team)} ${r.home_score} - ${r.away_score} ${esc(r.away_team)}</b> (${esc(r.sport)})</div>`).join("") || `<div style="font-size:13px;color:#64748b;">No scores logged yet.</div>`;
+                const man = m.manifest || [];
+                const bus = man.filter((x) => x.consent_status === "Attending - Approved" && (x.travel_arrangement || "").includes("Bus")).length;
+                document.getElementById("t-summary").textContent = `Total Athletes: ${man.length} | School Bus Riders: ${bus}`;
+                document.getElementById("t-manifest").innerHTML = man.map((x) => `<div class="ssm-card"><b>${esc(x.student_name)}</b> &mdash; <b>${esc(x.consent_status)}</b> (${esc(x.travel_arrangement || "Pending")})</div>`).join("") || `<div style="font-size:13px;color:#64748b;">No slips yet.</div>`;
+                document.getElementById("t-gear").innerHTML = (m.gear || []).map((g) => `<div class="ssm-card"><b>${esc(g.item_name)}</b> (${g.qty} ${esc(g.uom)}) &bull; Coach: <b>${esc(g.coach)}</b> &bull; <b>${esc(g.status)}</b></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No gear issued yet.</div>`;
+            });
+    };
+    document.getElementById("ssm-go").onclick = refreshMobile;
+    document.getElementById("ssm-q").onkeyup = (e) => { if (e.key === "Enter") refreshMobile(); };
+    document.getElementById("c-post").onclick = () => {
+        const q = new URLSearchParams({
+            sport: document.getElementById("c-sport").value,
+            age_group: document.getElementById("c-age").value,
+            home_team: document.getElementById("c-ht").value,
+            away_team: document.getElementById("c-at").value,
+            home_score: document.getElementById("c-hs").value,
+            away_score: document.getElementById("c-as").value,
+            highlights: document.getElementById("c-note").value,
+            coach_pin: (document.getElementById("c-pin")?.value || "").trim(),
+        });
+        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.submit_mobile_score?" + q).then((r) => r.json()).then((d) => {
+            if (d.message && d.message.ok) {
+                document.getElementById("c-ht").value = ""; document.getElementById("c-at").value = ""; document.getElementById("c-note").value = "";
+                refreshMobile();
+            } else {
+                let msg = "Invalid Coach Security PIN or missing team names.";
+                if (d && d._server_messages) { try { msg = JSON.parse(JSON.parse(d._server_messages)[0]).message || msg; } catch (e) {} }
+                alert(msg);
+            }
+        });
+    };
+    refreshMobile();
+})();
+</script>
+{% endblock %}

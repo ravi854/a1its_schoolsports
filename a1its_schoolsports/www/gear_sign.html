@@ -1,0 +1,82 @@
+{% extends "templates/web.html" %}
+{% block title %}Sports Gear Inspection &amp; Digital Handover{% endblock %}
+{% block page_content %}
+<div style="max-width:580px;margin:20px auto 36px auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+{% if not valid %}
+  <div class="alert alert-danger">{{ error_msg }}</div>
+{% else %}
+  <div style="background:#0f2428;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0;">
+    <div style="font-size:11px;color:#5eead4;font-weight:700;text-transform:uppercase;">Sports Gear {{ se.purpose }} Inspection</div>
+    <h3 style="margin:3px 0 0 0;font-size:19px;font-weight:900;color:#fff;">{{ se.name }} &mdash; Digital Handover &amp; Sign-Off</h3>
+  </div>
+  <div style="background:#fff;border:1px solid #cbd5e1;border-top:none;padding:18px;border-radius:0 0 12px 12px;">
+    <table class="table table-sm table-bordered" style="font-size:12.5px;">
+      <thead><tr><th>Item</th><th>Description</th><th class="text-right">Qty</th><th>UOM</th></tr></thead>
+      <tbody>{% for r in se.items %}<tr><td><b>{{ r.item_code }}</b></td><td>{{ r.item_name }}</td><td class="text-right"><b>{{ r.qty }}</b></td><td>{{ r.uom }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;background:#f8fafc;">
+        <div style="font-size:11px;font-weight:800;color:#475569;">STORE IN-CHARGE</div>
+        {% if store_signed %}<img src="{{ se.store_incharge_signature }}" style="max-height:55px;margin:4px auto;display:block;"><div style="font-size:11px;color:#166534;font-weight:700;">Signed: {{ se.store_incharge_name }}</div>{% else %}<div style="font-size:11.5px;color:#d97706;padding:14px 0;">Awaiting Store Signature</div>{% endif %}
+      </div>
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;background:#f8fafc;">
+        <div style="font-size:11px;font-weight:800;color:#475569;">COACH / TEACHER</div>
+        {% if coach_signed %}<img src="{{ se.coach_teacher_signature }}" style="max-height:55px;margin:4px auto;display:block;"><div style="font-size:11px;color:#166534;font-weight:700;">Signed: {{ se.coach_teacher_name }}</div>{% else %}<div style="font-size:11.5px;color:#d97706;padding:14px 0;">Awaiting Coach/Teacher Signature</div>{% endif %}
+      </div>
+    </div>
+    {% if fully_signed %}
+      <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:14px;text-align:center;color:#166534;font-weight:800;">HANDOVER FULLY SIGNED &amp; VERIFIED</div>
+    {% else %}
+      <label style="font-weight:700;">Pending Signatory Role *</label>
+      <select id="gs-role" class="form-control mb-2">
+        {% if not coach_signed %}<option value="coach">Coach / Teacher (Inspecting &amp; Accepting Gear)</option>{% endif %}
+        {% if not store_signed %}<option value="store">Store In-Charge (Issuing / Receiving Gear)</option>{% endif %}
+      </select>
+      <label style="font-weight:700;">Full Name of Signatory *</label>
+      <input id="gs-name" class="form-control mb-2" value="{{ se.issued_to_coach or '' }}">
+      <label style="font-weight:700;">Equipment Condition Grade *</label>
+      <select id="gs-cond" class="form-control mb-2">
+        <option {{ 'selected' if se.gear_condition_grade == 'Good / Ready for Use' else '' }}>Good / Ready for Use</option>
+        <option {{ 'selected' if se.gear_condition_grade == 'Minor Wear & Tear' else '' }}>Minor Wear &amp; Tear</option>
+        <option {{ 'selected' if se.gear_condition_grade == 'Requires Repair / Maintenance' else '' }}>Requires Repair / Maintenance</option>
+        <option {{ 'selected' if se.gear_condition_grade == 'Damaged / Missing Items' else '' }}>Damaged / Missing Items</option>
+      </select>
+      <label style="font-weight:700;">Condition Inspection Comments</label>
+      <textarea id="gs-notes" class="form-control mb-2" rows="2">{{ se.gear_inspection_notes or '' }}</textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <label style="font-weight:700;margin:0;">Touch / Mouse Signature *</label>
+        <button type="button" id="gs-clear" class="btn btn-xs btn-default">Clear Pad</button>
+      </div>
+      <canvas id="gs-pad" width="500" height="145" style="width:100%;height:145px;border:2px dashed #0f766e;border-radius:8px;background:#f8fafc;touch-action:none;"></canvas>
+      <button type="button" id="gs-save" class="btn btn-primary w-100 mt-3" style="height:46px;font-weight:800;">Save Inspection &amp; Digital Signature</button>
+      <script>
+      (function () {
+        const cv = document.getElementById("gs-pad"), ctx = cv.getContext("2d");
+        ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.strokeStyle = "#0f172a";
+        let drawing = false, hasInk = false;
+        const pos = (e) => { const r = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return { x: (t.clientX - r.left) * (cv.width / r.width), y: (t.clientY - r.top) * (cv.height / r.height) }; };
+        const start = (e) => { drawing = true; hasInk = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); };
+        const move = (e) => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); };
+        const stop = () => { drawing = false; };
+        cv.addEventListener("mousedown", start); cv.addEventListener("mousemove", move); window.addEventListener("mouseup", stop);
+        cv.addEventListener("touchstart", start, {passive:false}); cv.addEventListener("touchmove", move, {passive:false}); cv.addEventListener("touchend", stop);
+        document.getElementById("gs-clear").onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); hasInk = false; };
+        document.getElementById("gs-save").onclick = () => {
+          const name = document.getElementById("gs-name").value.trim();
+          if (!name) return alert("Enter Full Name.");
+          if (!hasInk) return alert("Draw signature first.");
+          const q = new URLSearchParams({ se_name: "{{ se.name }}", token: "{{ token }}", role_type: document.getElementById("gs-role").value, signer_name: name, condition_grade: document.getElementById("gs-cond").value, comments: document.getElementById("gs-notes").value, sig_data: cv.toDataURL("image/png") });
+          const csrf = (window.frappe && frappe.csrf_token && frappe.csrf_token !== "None") ? frappe.csrf_token : "";
+          fetch("/api/method/a1its_schoolsports.www.gear_sign.submit_gear_signature", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json", ...(csrf ? {"X-Frappe-CSRF-Token": csrf} : {}) },
+            body: q.toString(),
+          }).then(r => r.json()).then(d => { if (d.message && d.message.ok) location.reload(); else alert("Error saving signature."); });
+        };
+      })();
+      </script>
+    {% endif %}
+  </div>
+{% endif %}
+</div>
+{% endblock %}

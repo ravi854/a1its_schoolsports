@@ -1,0 +1,179 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "CONSENT-.YY.-.#####",
+ "creation": "2026-12-27 10:32:10.834099",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "event_ref",
+  "student",
+  "student_name",
+  "guardian_name",
+  "guardian_mobile",
+  "guardian_email",
+  "col_cons_1",
+  "consent_status",
+  "travel_arrangement",
+  "medical_verified",
+  "signed_on",
+  "consent_token"
+ ],
+ "fields": [
+  {
+   "fieldname": "event_ref",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Fixture / Event",
+   "options": "Event",
+   "reqd": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student / Athlete ID",
+   "options": "Student",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "student.student_name",
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Student Full Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "guardian_name",
+   "fieldtype": "Data",
+   "label": "Parent / Guardian Name"
+  },
+  {
+   "fieldname": "guardian_mobile",
+   "fieldtype": "Data",
+   "label": "Parent Mobile / SMS / WhatsApp"
+  },
+  {
+   "fieldname": "guardian_email",
+   "fieldtype": "Data",
+   "label": "Parent Email"
+  },
+  {
+   "fieldname": "col_cons_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "consent_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Consent Status",
+   "options": "Pending\nAttending - Approved\nNot Attending - Declined"
+  },
+  {
+   "default": "School Bus (Round Trip)",
+   "fieldname": "travel_arrangement",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Mode of Travel Arrangement",
+   "options": "School Bus (Round Trip)\nParent Drop-Off & Pick-Up\nPrivate Lift Club\nOwn Transport"
+  },
+  {
+   "default": "0",
+   "fieldname": "medical_verified",
+   "fieldtype": "Check",
+   "label": "Medical & Emergency Contact Confirmed"
+  },
+  {
+   "fieldname": "signed_on",
+   "fieldtype": "Datetime",
+   "label": "Signed Timestamp",
+   "read_only": 1
+  },
+  {
+   "fieldname": "consent_token",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Portal Security Token"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-27 10:32:10.834099",
+ "modified_by": "Administrator",
+ "module": "A1its Schoolsports",
+ "name": "Parent Consent Slip",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Education Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Instructor",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Support Team",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "All",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

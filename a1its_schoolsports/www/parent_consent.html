@@ -1,0 +1,56 @@
+{% extends "templates/web.html" %}
+{% block title %}Parent Consent &amp; Travel Slip{% endblock %}
+{% block page_content %}
+<div style="max-width:520px;margin:24px auto;padding:18px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;">
+{% if show_lookup %}
+  <h3>Find Parent Consent Slip</h3>
+  <input id="hp" style="display:none">
+  <input id="lk-s" class="form-control mb-2" placeholder="Consent Slip ID (e.g. CONSENT-26-00001)">
+  <input id="lk-st" class="form-control mb-2" placeholder="Student Name or ID">
+  <label>Security Check: <b>{{ q_text }} = ?</b></label>
+  <input id="lk-a" type="number" class="form-control mb-3">
+  <button id="lk-btn" class="btn btn-primary w-100">Open Consent Slip</button>
+  <script>
+  document.getElementById("lk-btn").onclick = () => {
+    const q = new URLSearchParams({slip_id: document.getElementById("lk-s").value, student_id: document.getElementById("lk-st").value, hp: document.getElementById("hp").value, ans: document.getElementById("lk-a").value, ts: "{{ q_ts }}", sig: "{{ q_sig }}"});
+    fetch("/api/method/a1its_schoolsports.www.parent_consent.find_slip?" + q).then(r=>r.json()).then(d=>{
+      if (d.message && d.message.url) location.href = d.message.url; else alert("Not found or wrong check.");
+    });
+  };
+  </script>
+{% elif not valid %}
+  <div class="alert alert-danger">{{ err }}</div>
+{% else %}
+  <h3>{{ slip.student_name }} — Fixture Consent</h3>
+  {% if ev %}<p><b>Event:</b> {{ ev.subject }}<br><b>Start:</b> {{ ev.starts_on }}<br><b>Venue:</b> {{ ev.venue_location or "Campus" }}</p>{% endif %}
+  {% if slip.consent_status != "Pending" %}
+    <div class="alert alert-success">Submitted: <b>{{ slip.consent_status }}</b> ({{ slip.travel_arrangement }})</div>
+  {% else %}
+    <div id="box">
+      <label>Guardian Full Name *</label>
+      <input id="g-name" class="form-control mb-2" value="{{ slip.guardian_name or '' }}">
+      <label>Mode of Travel Arrangement *</label>
+      <select id="g-trav" class="form-control mb-2">
+        <option>School Bus (Round Trip)</option>
+        <option>Parent Drop-Off &amp; Pick-Up</option>
+        <option>Private Lift Club</option>
+        <option>Own Transport</option>
+      </select>
+      <label class="d-block mb-3"><input type="checkbox" id="g-med" checked> Emergency contact &amp; medical details verified</label>
+      <button class="btn btn-success w-100 mb-2" onclick="sendDec('Attending - Approved')">Approve Attendance</button>
+      <button class="btn btn-outline-danger w-100" onclick="sendDec('Not Attending - Declined')">Decline</button>
+    </div>
+    <script>
+    function sendDec(st) {
+      const g = document.getElementById("g-name").value.trim();
+      if (!g) return alert("Enter Guardian Name");
+      const q = new URLSearchParams({slip_id:"{{ slip.name }}", token:"{{ token }}", status:st, guardian:g, travel:document.getElementById("g-trav").value, medical:document.getElementById("g-med").checked?1:0});
+      fetch("/api/method/a1its_schoolsports.www.parent_consent.save_decision?" + q).then(r=>r.json()).then(d=>{
+        if (d.message && d.message.ok) document.getElementById("box").innerHTML = '<div class="alert alert-success">Saved: <b>' + st + '</b></div>';
+      });
+    }
+    </script>
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

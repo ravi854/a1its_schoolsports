@@ -1,0 +1,29 @@
+{
+ "content": null,
+ "creation": "2026-12-27 10:32:11.675744",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "trophy",
+ "idx": 0,
+ "modified": "2026-12-27 10:32:11.675744",
+ "modified_by": "Administrator",
+ "module": "A1its Schoolsports",
+ "name": "coach-hub",
+ "owner": "Administrator",
+ "page_name": "coach-hub",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "All"
+  }
+ ],
+ "script": null,
+ "shared_page": 0,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Coach & Sports Admin Hub",
+ "type": ""
+}

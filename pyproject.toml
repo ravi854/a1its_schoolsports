@@ -1,0 +1,11 @@
+[project]
+name = "a1its_schoolsports"
+authors = [{ name = "A1ITS", email = "info@a1its.net" }]
+description = "School Sports, Athletics Days, Parent Consent, Gear Handover, Certificates & Tuckshop POS for ERPNext v16"
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version"]
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
