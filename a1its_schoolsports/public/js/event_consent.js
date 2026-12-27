@@ -75,6 +75,13 @@ frappe.ui.form.on("Event", {
 
         if (frm.is_new()) return;
 
+        const q_loc = frm.doc.venue_geo || frm.doc.venue_address || frm.doc.venue_location;
+        if (q_loc) {
+            frm.add_custom_button(__("Open Venue in Google Maps"), () => {
+                window.open("https://google.com" + encodeURIComponent(q_loc), "_blank");
+            }, __("SchoolSport"));
+        }
+
         frm.add_custom_button(__("Generate Consent Slips for Squad"), () => {
             frappe.call({
                 method: "a1its_schoolsports.roster_sync.generate_event_consent_slips",

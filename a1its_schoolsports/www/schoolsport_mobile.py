@@ -123,11 +123,14 @@ def get_mobile_feed(search=""):
     try:
         ev_fields = ["name", "subject", "starts_on", "ends_on"]
         ev_meta = frappe.get_meta("Event")
-        for f in ("sport_discipline", "sports_house", "student_group", "venue_location", "bus_departure_time", "weather_schedule_alert", "schedule_alert_note"):
+        for f in ("sport_discipline", "sports_house", "student_group", "venue_location", "venue_address", "venue_geo", "bus_departure_time", "weather_schedule_alert", "schedule_alert_note"):
             if ev_meta.has_field(f):
                 ev_fields.append(f)
 
         events = frappe.get_all("Event", filters={"status": ["!=", "Cancelled"]}, fields=ev_fields, order_by="starts_on desc", limit_page_length=40)
+        for ev in events:
+            q_loc = (ev.get("venue_geo") or ev.get("venue_address") or ev.get("venue_location") or "").strip()
+            ev["map_url"] = f"https://google.com{urllib.parse.quote(q_loc)}" if q_loc else ""
         houses = frappe.get_all("Student Batch Name", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Batch Name") else []
         groups = frappe.get_all("Student Group", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Group") else []
 
@@ -202,7 +205,7 @@ def get_mobile_feed(search=""):
         frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
-def create_mobile_event(subject, starts_on, sport="Athletics", venue="", bus_time="", sports_house="", student_group="", student_ids_json="[]", gen_slips=1, coach_pin="", hp="", ans="", ts="", sig=""):
+def create_mobile_event(subject, starts_on, sport="Athletics", venue="", venue_address="", venue_geo="", bus_time="", sports_house="", student_group="", student_ids_json="[]", gen_slips=1, coach_pin="", hp="", ans="", ts="", sig=""):
     _check_rate_limit("create_ev", limit=15, window=600)
     _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
     _verify_coach_pin(coach_pin)
@@ -231,6 +234,10 @@ def create_mobile_event(subject, starts_on, sport="Athletics", venue="", bus_tim
             ev_dict["sport_discipline"] = (sport or "Athletics")[:40]
         if meta.has_field("venue_location") and (venue or "").strip():
             ev_dict["venue_location"] = venue.strip()[:100]
+        if meta.has_field("venue_address") and (venue_address or "").strip():
+            ev_dict["venue_address"] = venue_address.strip()[:240]
+        if meta.has_field("venue_geo") and (venue_geo or "").strip():
+            ev_dict["venue_geo"] = venue_geo.strip()[:60]
         if meta.has_field("bus_departure_time") and (bus_time or "").strip():
             ev_dict["bus_departure_time"] = bus_time.strip()
         if meta.has_field("sports_house") and (sports_house or "").strip():

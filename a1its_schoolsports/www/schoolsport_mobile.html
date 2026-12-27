@@ -100,7 +100,12 @@
         <input id="ev-subj" class="ssm-in" placeholder="Event Title (e.g. U15 100m & Relay Heats) *">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <select id="ev-sport" class="ssm-in"><option>Athletics</option><option>Hockey</option><option>Netball</option><option>Rugby</option><option>Soccer</option><option>Swimming</option><option>Cricket</option><option>Other</option></select>
-          <input id="ev-venue" class="ssm-in" placeholder="Venue / Field">
+          <input id="ev-venue" class="ssm-in" placeholder="Venue / Stadium Name">
+        </div>
+        <input id="ev-addr" class="ssm-in" placeholder="Venue Street Address (e.g. 12 Main Rd, Roodepoort)">
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <input id="ev-geo" class="ssm-in" style="margin-bottom:0;" placeholder="GPS Coordinates (Lat, Lng)">
+          <button type="button" id="ev-gps-btn" class="ssm-btn ssm-teal" style="width:auto;white-space:nowrap;padding:0 12px;">&#128205; My GPS</button>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div>
@@ -297,7 +302,7 @@
                 const events = m.events || [];
                 document.getElementById("ap-event").innerHTML = `<option value="">-- Select Event * --</option>` + events.map((e) => `<option value="${esc(e.name)}">${esc(e.subject)} (${esc(e.starts_on)})</option>`).join("");
 
-                const evHtml = events.map((e) => `<div class="ssm-card">${e.weather_schedule_alert ? `<div class="ssm-tag" style="background:#fee2e2;color:#991b1b;margin-bottom:4px;">ALERT: ${esc(e.schedule_alert_note || "Schedule Updated")}</div>` : ""}<div><b>${esc(e.subject)}</b></div><div style="font-size:12px;color:#475569;">${esc(e.starts_on)} &bull; ${esc(e.venue_location || "Campus")}${e.bus_departure_time ? ` &bull; Bus: ${esc(e.bus_departure_time)}` : ""}</div></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No upcoming fixtures.</div>`;
+                const evHtml = events.map((e) => `<div class="ssm-card">${e.weather_schedule_alert ? `<div class="ssm-tag" style="background:#fee2e2;color:#991b1b;margin-bottom:4px;">ALERT: ${esc(e.schedule_alert_note || "Schedule Updated")}</div>` : ""}<div><b>${esc(e.subject)}</b></div><div style="font-size:12px;color:#475569;">${esc(e.starts_on)} &bull; <b>${esc(e.venue_location || "Campus")}</b>${e.bus_departure_time ? ` &bull; Bus: ${esc(e.bus_departure_time)}` : ""}</div>${e.venue_address ? `<div style="font-size:11.5px;color:#64748b;margin-top:2px;">${esc(e.venue_address)}</div>` : ""}${e.map_url ? `<div style="margin-top:5px;"><a href="${e.map_url}" target="_blank" class="ssm-tag" style="background:#e0f2fe;color:#0369a1;text-decoration:none;">&#128506; Open in Google Maps</a></div>` : ""}</div>`).join("") || `<div style="font-size:13px;color:#64748b;">No upcoming fixtures.</div>`;
                 document.getElementById("p-events").innerHTML = evHtml; document.getElementById("s-events").innerHTML = evHtml;
 
                 const stHtml = (m.standings || []).length ? `<table class="table table-sm table-bordered" style="font-size:12px;margin:0;"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr></thead><tbody>${m.standings.map((r, i) => `<tr><td><b>${i+1}</b></td><td><b>${esc(r.team)}</b></td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gd}</td><td><b style="color:#0f766e;">${r.pts}</b></td></tr>`).join("")}</tbody></table>` : `<div style="font-size:13px;color:#64748b;">No match results yet.</div>`;
@@ -357,6 +362,23 @@
             });
     };
 
+    document.getElementById("ev-gps-btn").onclick = () => {
+        if (!navigator.geolocation) return alert("GPS geolocation is not supported on this browser.");
+        const btn = document.getElementById("ev-gps-btn");
+        btn.textContent = "Locating...";
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                document.getElementById("ev-geo").value = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+                btn.innerHTML = "&#128205; My GPS";
+            },
+            () => {
+                btn.innerHTML = "&#128205; My GPS";
+                alert("Could not read GPS location. Allow location permission or paste coordinates.");
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    };
+
     // 2. Create Event on Mobile
     document.getElementById("ev-create-btn").onclick = () => {
         const ans = (document.getElementById("ev-ans")?.value || "").trim();
@@ -366,6 +388,8 @@
             subject: document.getElementById("ev-subj").value,
             sport: document.getElementById("ev-sport").value,
             venue: document.getElementById("ev-venue").value,
+            venue_address: document.getElementById("ev-addr").value,
+            venue_geo: document.getElementById("ev-geo").value,
             starts_on: document.getElementById("ev-start").value,
             bus_time: document.getElementById("ev-bus").value,
             sports_house: document.getElementById("ev-house").value,

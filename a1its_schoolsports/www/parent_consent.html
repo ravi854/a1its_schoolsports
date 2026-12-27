@@ -22,7 +22,15 @@
   <div class="alert alert-danger">{{ err }}</div>
 {% else %}
   <h3>{{ slip.student_name }} — Fixture Consent</h3>
-  {% if ev %}<p><b>Event:</b> {{ ev.subject }}<br><b>Start:</b> {{ ev.starts_on }}<br><b>Venue:</b> {{ ev.venue_location or "Campus" }}</p>{% endif %}
+  {% if ev %}
+  {% set q_loc = ev.venue_geo or ev.venue_address or ev.venue_location %}
+  <p><b>Event:</b> {{ ev.subject }}<br>
+  <b>Start:</b> {{ ev.starts_on }}<br>
+  <b>Venue:</b> {{ ev.venue_location or "Campus" }}
+  {% if ev.venue_address %}<br><b>Address:</b> {{ ev.venue_address }}{% endif %}
+  {% if q_loc %}<br><a href="https://google.com{{ q_loc | urlencode }}" target="_blank" class="btn btn-xs btn-info mt-1">&#128506; Open Venue in Google Maps</a>{% endif %}
+  </p>
+{% endif %}
   {% if slip.consent_status != "Pending" %}
     <div class="alert alert-success">Submitted: <b>{{ slip.consent_status }}</b> ({{ slip.travel_arrangement }})</div>
   {% else %}
