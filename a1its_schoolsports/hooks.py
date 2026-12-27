@@ -42,3 +42,11 @@ doctype_js = {
     "Event": "public/js/event_consent.js",
     "Stock Entry": "public/js/stock_gear.js",
 }
+
+website_route_rules = [
+    {"from_route": "/index", "to_route": "index"},
+    {"from_route": "/schoolsport", "to_route": "index"},
+    {"from_route": "/parent-consent", "to_route": "parent_consent"},
+    {"from_route": "/schoolsport-mobile", "to_route": "schoolsport_mobile"},
+    {"from_route": "/gear-sign", "to_route": "gear_sign"},
+]
