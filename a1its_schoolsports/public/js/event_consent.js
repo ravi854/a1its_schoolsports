@@ -1,31 +1,101 @@
 frappe.ui.form.on("Event", {
     refresh(frm) {
         if (frm.is_new()) return;
+
         frm.add_custom_button(__("Generate Consent Slips for Squad"), () => {
             frappe.call({
                 method: "a1its_schoolsports.roster_sync.generate_event_consent_slips",
                 args: { event_name: frm.doc.name },
                 freeze: true,
+                freeze_message: __("Creating Parent Consent Slips & syncing Event Participants..."),
                 callback(r) {
                     const res = r.message || {};
-                    frappe.msgprint(__("Created <b>{0}</b> new Parent Consent Slip(s).", [res.created || 0]));
+                    frappe.msgprint({
+                        title: __("Squad Consent Slips Generated"),
+                        indicator: "green",
+                        message: __("Created <b>{0}</b> new Parent Consent Slip(s) ({1} already existed).", [res.created || 0, res.skipped || 0])
+                    });
                     frm.reload_doc();
                 }
             });
         }, __("SchoolSport"));
+
+        frm.add_custom_button(__("Send Consent Slips to All Parents"), () => {
+            frappe.call({
+                method: "a1its_schoolsports.roster_sync.bulk_send_event_consent_slips",
+                args: { event_name: frm.doc.name },
+                freeze: true,
+                freeze_message: __("Dispatching Email & SMS consent links to all registered parents..."),
+                callback(r) {
+                    const res = r.message || {};
+                    const rows = (res.rows || []).map((w) => `
+                        <tr>
+                            <td><b>${frappe.utils.escape_html(w.student)}</b></td>
+                            <td>${frappe.utils.escape_html(w.guardian)}<br><small class="text-muted">${frappe.utils.escape_html(w.email)} | ${frappe.utils.escape_html(w.mobile)}</small></td>
+                            <td><b>${frappe.utils.escape_html(w.status)}</b></td>
+                            <td><a class="btn btn-xs btn-success" href="${w.wa_url}" target="_blank">WhatsApp</a></td>
+                        </tr>
+                    `).join("");
+
+                    frappe.msgprint({
+                        title: __("Bulk Parent Consent Dispatch Complete"),
+                        indicator: "green",
+                        message: `
+                            <p>Processed <b>${res.total || 0}</b> participating student(s): queued <b>${res.email_count || 0}</b> personalized Email(s) and <b>${res.sms_count || 0}</b> SMS alert(s).</p>
+                            <div style="max-height:320px;overflow-y:auto;">
+                                <table class="table table-bordered table-condensed">
+                                    <thead><tr><th>Student</th><th>Parent / Guardian</th><th>Status</th><th>WhatsApp</th></tr></thead>
+                                    <tbody>${rows}</tbody>
+                                </table>
+                            </div>
+                        `
+                    });
+                    frm.reload_doc();
+                }
+            });
+        }, __("SchoolSport"));
+
         frm.add_custom_button(__("Broadcast Weather / Schedule Alert"), () => {
-            frappe.prompt([{fieldname: "alert_message", label: __("Weather Delay / Schedule Shift Message"), fieldtype: "Small Text", reqd: 1, default: frm.doc.schedule_alert_note || `Weather / Schedule Update for ${frm.doc.subject}.`}], (vals) => {
-                frappe.call({
-                    method: "a1its_schoolsports.roster_sync.broadcast_event_weather_alert",
-                    args: { event_name: frm.doc.name, alert_message: vals.alert_message },
-                    callback(r) {
-                        const res = r.message || {};
-                        const rows = (res.wa_links || []).map((w) => `<tr><td><b>${frappe.utils.escape_html(w.student)}</b></td><td>${frappe.utils.escape_html(w.guardian)}</td><td><a class="btn btn-xs btn-success" href="${w.wa_url}" target="_blank">Send WhatsApp</a></td></tr>`).join("");
-                        frappe.msgprint({title: __("Parent Alert Dispatched"), indicator: "orange", message: `<p>Queued <b>${res.email_count || 0}</b> Email(s) &amp; <b>${res.sms_count || 0}</b> SMS.</p>${rows ? `<table class="table table-bordered"><tbody>${rows}</tbody></table>` : ""}`});
-                        frm.reload_doc();
+            frappe.prompt(
+                [
+                    {
+                        fieldname: "alert_message",
+                        label: __("Weather Delay / Schedule Shift Message"),
+                        fieldtype: "Small Text",
+                        reqd: 1,
+                        default: frm.doc.schedule_alert_note || `Weather / Schedule Update for ${frm.doc.subject}: Start time moved to ${frm.doc.starts_on}.`
                     }
-                });
-            }, __("Broadcast Weather / Schedule Shift"), __("Send Alert Now"));
+                ],
+                (vals) => {
+                    frappe.call({
+                        method: "a1its_schoolsports.roster_sync.broadcast_event_weather_alert",
+                        args: {
+                            event_name: frm.doc.name,
+                            alert_message: vals.alert_message
+                        },
+                        freeze: true,
+                        freeze_message: __("Sending Email/SMS & preparing WhatsApp parent alerts..."),
+                        callback(r) {
+                            const res = r.message || {};
+                            const rows = (res.wa_links || []).map((w) =>
+                                `<tr><td><b>${frappe.utils.escape_html(w.student)}</b></td><td>${frappe.utils.escape_html(w.guardian)} (${frappe.utils.escape_html(w.mobile)})</td><td><a class="btn btn-xs btn-success" href="${w.wa_url}" target="_blank">Send WhatsApp</a></td></tr>`
+                            ).join("");
+
+                            frappe.msgprint({
+                                title: __("Parent Weather / Schedule Alert Dispatched"),
+                                indicator: "orange",
+                                message: `
+                                    <p><b>Broadcast Summary:</b> Queued <b>${res.email_count || 0}</b> Email(s) and <b>${res.sms_count || 0}</b> SMS alert(s).</p>
+                                    ${rows ? `<table class="table table-bordered"><thead><tr><th>Athlete</th><th>Guardian</th><th>1-Tap WhatsApp</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="text-muted">No guardian mobile numbers found on consent slips.</div>`}
+                                `
+                            });
+                            frm.reload_doc();
+                        }
+                    });
+                },
+                __("Broadcast Weather / Schedule Shift to All Parents"),
+                __("Send Alert Now")
+            );
         }, __("SchoolSport"));
     }
 });

@@ -158,3 +158,101 @@ def validate_no_duplicate_gear_return(doc, method=None):
     )
     if existing_receipt:
         frappe.throw(f"A return Material Receipt ({existing_receipt}) has already been submitted for {src_name}.")
+
+@frappe.whitelist()
+def bulk_send_event_consent_slips(event_name):
+    import urllib.parse
+    from a1its_schoolsports.www.parent_consent import make_token
+
+    if not event_name or not frappe.db.exists("Event", event_name):
+        frappe.throw("Event not found.")
+
+    # Auto-generate any missing slips first so no participating student is missed
+    try:
+        generate_event_consent_slips(event_name)
+    except Exception:
+        pass
+
+    ev = frappe.get_doc("Event", event_name)
+    slips = frappe.get_all(
+        "Parent Consent Slip",
+        filters={"event_ref": event_name},
+        fields=["name", "student", "student_name", "guardian_name", "guardian_email", "guardian_mobile", "consent_status", "consent_token"],
+        order_by="student_name asc",
+    )
+    if not slips:
+        frappe.throw("No participating students found on this Event. Add a Student Group or Event Participants first.")
+
+    base_url = frappe.utils.get_url().rstrip("/")
+    sms_numbers = []
+    email_count = 0
+    wa_rows = []
+    sms_gateway_ready = bool(frappe.db.get_single_value("SMS Settings", "sms_gateway_url"))
+
+    for s in slips:
+        tok = s.get("consent_token") or make_token(s["name"])
+        if not s.get("consent_token"):
+            frappe.db.set_value("Parent Consent Slip", s["name"], "consent_token", tok)
+
+        link = f"{base_url}/parent-consent?slip={urllib.parse.quote(s['name'])}&token={tok}"
+        g_name = s.get("guardian_name") or "Parent / Guardian"
+        st_name = s.get("student_name") or s.get("student") or "Student"
+
+        # 1. Individual Email with personal tokenized link
+        em = (s.get("guardian_email") or "").strip()
+        if em:
+            try:
+                frappe.sendmail(
+                    recipients=[em],
+                    subject=f"Sports Event Consent & Travel Arrangement: {st_name} ({ev.subject})",
+                    message=(
+                        f"<p>Dear {frappe.utils.escape_html(g_name)},</p>"
+                        f"<p><b>{frappe.utils.escape_html(st_name)}</b> is registered for <b>{frappe.utils.escape_html(ev.subject)}</b> "
+                        f"({ev.starts_on} at {frappe.utils.escape_html(getattr(ev, 'venue_location', None) or 'Campus')}).</p>"
+                        f"<p>Please confirm attendance and select your <b>Mode of Travel Arrangement</b> online:</p>"
+                        f"<p><a href='{link}' style='background:#0f766e;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:bold;'>"
+                        f"Open Digital Consent &amp; Travel Slip &rarr;</a></p>"
+                    ),
+                )
+                email_count += 1
+            except Exception:
+                pass
+
+        # 2. Individual SMS & 1-Tap WhatsApp link
+        mob = (s.get("guardian_mobile") or "").strip()
+        digits = "".join(ch for ch in mob if ch.isdigit())
+        if digits.startswith("0") and len(digits) == 10:
+            digits = "27" + digits[1:]
+
+        msg_text = (
+            f"Hi {g_name}, please complete the Sports Event Consent & Travel Slip for {st_name} "
+            f"({ev.subject} on {ev.starts_on}): {link}"
+        )
+
+        if digits:
+            sms_numbers.append(digits)
+            if sms_gateway_ready:
+                try:
+                    from frappe.core.doctype.sms_settings.sms_settings import send_sms
+                    send_sms([digits], msg_text)
+                except Exception:
+                    pass
+
+        wa_rows.append({
+            "slip": s["name"],
+            "student": st_name,
+            "guardian": g_name,
+            "mobile": mob or "-",
+            "email": em or "-",
+            "status": s.get("consent_status") or "Pending",
+            "link": link,
+            "wa_url": f"https://wa.me{digits}?text={urllib.parse.quote(msg_text)}" if digits else f"https://wa.me{urllib.parse.quote(msg_text)}",
+        })
+
+    frappe.db.commit()
+    return {
+        "total": len(slips),
+        "email_count": email_count,
+        "sms_count": len(sms_numbers) if sms_gateway_ready else 0,
+        "rows": wa_rows,
+    }
