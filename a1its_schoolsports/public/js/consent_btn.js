@@ -17,15 +17,19 @@ frappe.ui.form.on("Parent Consent Slip", {
         if (frm.is_new()) return;
 
         frm.add_custom_button(__("Open Consent Link"), () => {
-            const url = `${location.origin}/parent-consent?slip=${encodeURIComponent(frm.doc.name)}&token=${encodeURIComponent(frm.doc.consent_token || "")}`;
+            const url = location.origin + "/parent-consent?slip=" + encodeURIComponent(frm.doc.name) + "&token=" + encodeURIComponent(frm.doc.consent_token || "");
             window.open(url, "_blank");
         }, __("Actions"));
 
         frm.add_custom_button(__("Send Consent Link (WhatsApp)"), () => {
-            const url = `${location.origin}/parent-consent?slip=${encodeURIComponent(frm.doc.name)}&token=${encodeURIComponent(frm.doc.consent_token || "")}`;
-            const msg = encodeURIComponent(`Please complete the Sports Event Consent & Travel Slip for ${frm.doc.student_name}: ${url}`);
-            const phone = (frm.doc.guardian_mobile || "").replace(/\D/g, "");
-            window.open(phone ? `https://wa.me{phone}?text=${msg}` : `https://wa.me{msg}`, "_blank");
+            const url = location.origin + "/parent-consent?slip=" + encodeURIComponent(frm.doc.name) + "&token=" + encodeURIComponent(frm.doc.consent_token || "");
+            const msg = encodeURIComponent("Please complete the Sports Event Consent & Travel Slip for " + (frm.doc.student_name || "") + ": " + url);
+            let phone = (frm.doc.guardian_mobile || "").replace(/\D/g, "");
+            if (phone.startsWith("0") && phone.length === 10) {
+                phone = "27" + phone.slice(1);
+            }
+            const waUrl = phone ? ("https://wa.me" + phone + "?text=" + msg) : ("https://wa.me" + msg);
+            window.open(waUrl, "_blank");
         }, __("Actions"));
     }
 });
