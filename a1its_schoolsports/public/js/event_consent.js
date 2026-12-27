@@ -1,6 +1,5 @@
 frappe.ui.form.on("Event", {
     setup(frm) {
-        // Allow selecting "Student" inside Event Participants -> Reference Document Type
         frm.set_query("reference_doctype", "event_participants", function () {
             return {
                 filters: {
@@ -10,8 +9,23 @@ frappe.ui.form.on("Event", {
         });
     },
 
+    default_participant_doctype(frm) {
+        const def_dt = frm.doc.default_participant_doctype;
+        if (!def_dt) return;
+        let updated = false;
+        (frm.doc.event_participants || []).forEach((row) => {
+            if (!row.reference_doctype) {
+                row.reference_doctype = def_dt;
+                updated = true;
+            }
+        });
+        if (updated) {
+            frm.refresh_field("event_participants");
+            frm.dirty();
+        }
+    },
+
     refresh(frm) {
-        // Ensure query stays active on refresh
         frm.set_query("reference_doctype", "event_participants", function () {
             return {
                 filters: {
@@ -20,7 +34,6 @@ frappe.ui.form.on("Event", {
             };
         });
 
-        // Add "Add Students" under built-in "Add Participants" dropdown
         frm.add_custom_button(__("Add Students"), () => {
             new frappe.ui.form.MultiSelectDialog({
                 doctype: "Student",
@@ -157,5 +170,15 @@ frappe.ui.form.on("Event", {
                 __("Send Alert Now")
             );
         }, __("SchoolSport"));
+    }
+});
+
+frappe.ui.form.on("Event Participants", {
+    event_participants_add(frm, cdt, cdn) {
+        const def_dt = frm.doc.default_participant_doctype;
+        const row = locals[cdt][cdn];
+        if (def_dt && row && !row.reference_doctype) {
+            frappe.model.set_value(cdt, cdn, "reference_doctype", def_dt);
+        }
     }
 });
