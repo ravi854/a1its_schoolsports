@@ -44,8 +44,8 @@ doctype_js = {
 }
 
 website_route_rules = [
-    {"from_route": "/index", "to_route": "index"},
-    {"from_route": "/schoolsport", "to_route": "index"},
+    {"from_route": "/schoolsport-home", "to_route": "schoolsport_home"},
+    {"from_route": "/schoolsport", "to_route": "schoolsport_home"},
     {"from_route": "/parent-consent", "to_route": "parent_consent"},
     {"from_route": "/schoolsport-mobile", "to_route": "schoolsport_mobile"},
     {"from_route": "/gear-sign", "to_route": "gear_sign"},
