@@ -1,5 +1,65 @@
 frappe.ui.form.on("Event", {
+    setup(frm) {
+        // Allow selecting "Student" inside Event Participants -> Reference Document Type
+        frm.set_query("reference_doctype", "event_participants", function () {
+            return {
+                filters: {
+                    name: ["in", ["Student", "Contact", "Lead", "Customer", "Supplier", "Employee", "Sales Partner"]]
+                }
+            };
+        });
+    },
+
     refresh(frm) {
+        // Ensure query stays active on refresh
+        frm.set_query("reference_doctype", "event_participants", function () {
+            return {
+                filters: {
+                    name: ["in", ["Student", "Contact", "Lead", "Customer", "Supplier", "Employee", "Sales Partner"]]
+                }
+            };
+        });
+
+        // Add "Add Students" under built-in "Add Participants" dropdown
+        frm.add_custom_button(__("Add Students"), () => {
+            new frappe.ui.form.MultiSelectDialog({
+                doctype: "Student",
+                target: frm,
+                setters: {
+                    student_name: null,
+                    student_email_id: null,
+                },
+                add_filters_group: 1,
+                get_query() {
+                    return { filters: { enabled: 1 } };
+                },
+                action(selections) {
+                    if (!selections || !selections.length) return;
+                    const existing = new Set(
+                        (frm.doc.event_participants || [])
+                            .filter((r) => r.reference_doctype === "Student")
+                            .map((r) => r.reference_docname)
+                    );
+                    let added = 0;
+                    selections.forEach((student_id) => {
+                        if (!existing.has(student_id)) {
+                            const row = frm.add_child("event_participants");
+                            row.reference_doctype = "Student";
+                            row.reference_docname = student_id;
+                            existing.add(student_id);
+                            added++;
+                        }
+                    });
+                    frm.refresh_field("event_participants");
+                    if (added > 0) {
+                        frm.dirty();
+                        frappe.show_alert({ message: __("Added {0} Student(s) to Event Participants", [added]), indicator: "green" });
+                    }
+                    cur_dialog && cur_dialog.hide();
+                }
+            });
+        }, __("Add Participants"));
+
         if (frm.is_new()) return;
 
         frm.add_custom_button(__("Generate Consent Slips for Squad"), () => {
