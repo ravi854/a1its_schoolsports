@@ -1,10 +1,11 @@
 import hashlib
 import hmac
+import json
 import random
 import time
 import urllib.parse
 import frappe
-from frappe.utils import cint, now_datetime, today
+from frappe.utils import add_to_date, cint, get_datetime, now_datetime, today
 
 no_cache = 1
 
@@ -47,6 +48,12 @@ def _is_coach_pin_required():
         return False
     return cint(frappe.db.get_single_value("SchoolSport Settings", "require_coach_pin")) == 1
 
+def _verify_coach_pin(coach_pin):
+    if _is_coach_pin_required():
+        expected_pin = (frappe.db.get_single_value("SchoolSport Settings", "coach_score_pin") or "").strip()
+        if not expected_pin or not hmac.compare_digest((coach_pin or "").strip(), expected_pin):
+            frappe.throw("Invalid Coach Security PIN. Please check with the Sports Director.")
+
 def get_context(context):
     context.no_cache = 1
     context.school_name = frappe.db.get_single_value("Global Defaults", "default_company") or "SchoolSport Hub"
@@ -59,7 +66,7 @@ def get_context(context):
 
 @frappe.whitelist(allow_guest=True)
 def get_mobile_feed(search=""):
-    _check_rate_limit("feed", limit=45, window=600)
+    _check_rate_limit("feed", limit=60, window=600)
     q = (search or "").strip().lower()[:60]
     orig_user = frappe.session.user
     frappe.set_user("Administrator")
@@ -70,7 +77,12 @@ def get_mobile_feed(search=""):
             if ev_meta.has_field(f):
                 ev_fields.append(f)
 
-        events = frappe.get_all("Event", filters={"status": ["!=", "Cancelled"]}, fields=ev_fields, order_by="starts_on asc", limit_page_length=30)
+        events = frappe.get_all("Event", filters={"status": ["!=", "Cancelled"]}, fields=ev_fields, order_by="starts_on desc", limit_page_length=40)
+
+        # Lookup lists for Mobile Event Creation & Participant Picker
+        houses = frappe.get_all("Student Batch Name", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Batch Name") else []
+        groups = frappe.get_all("Student Group", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Group") else []
+        students = frappe.get_all("Student", filters={"enabled": 1}, fields=["name", "student_name"], order_by="student_name asc", limit_page_length=300) if frappe.db.exists("DocType", "Student") else []
 
         results, standings = [], []
         if frappe.db.exists("DocType", "Sports Match Result"):
@@ -128,7 +140,133 @@ def get_mobile_feed(search=""):
                 LIMIT 30
             """, as_dict=True)
 
-        return {"events": events, "results": results, "standings": standings, "slips": slips, "manifest": manifest, "certs": certs, "gear": gear}
+        return {
+            "events": events,
+            "houses": houses,
+            "groups": groups,
+            "students": students,
+            "results": results,
+            "standings": standings,
+            "slips": slips,
+            "manifest": manifest,
+            "certs": certs,
+            "gear": gear,
+        }
+    finally:
+        frappe.set_user(orig_user)
+
+@frappe.whitelist(allow_guest=True)
+def create_mobile_event(subject, starts_on, sport="Athletics", venue="", bus_time="", sports_house="", student_group="", student_ids_json="[]", gen_slips=1, coach_pin="", hp="", ans="", ts="", sig=""):
+    _check_rate_limit("create_ev", limit=15, window=600)
+    _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
+    _verify_coach_pin(coach_pin)
+
+    subj = (subject or "").strip()[:140]
+    if not subj:
+        frappe.throw("Please enter the Event / Fixture Title.")
+    if not starts_on:
+        frappe.throw("Please select the Event Start Date & Time.")
+
+    start_dt = get_datetime(starts_on.replace("T", " "))
+    end_dt = add_to_date(start_dt, hours=2)
+
+    orig_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        ev_dict = {
+            "doctype": "Event",
+            "subject": subj,
+            "event_type": "Public",
+            "starts_on": start_dt,
+            "ends_on": end_dt,
+        }
+        meta = frappe.get_meta("Event")
+        if meta.has_field("sport_discipline"):
+            ev_dict["sport_discipline"] = (sport or "Athletics")[:40]
+        if meta.has_field("venue_location") and (venue or "").strip():
+            ev_dict["venue_location"] = venue.strip()[:100]
+        if meta.has_field("bus_departure_time") and (bus_time or "").strip():
+            ev_dict["bus_departure_time"] = bus_time.strip()
+        if meta.has_field("sports_house") and (sports_house or "").strip():
+            ev_dict["sports_house"] = sports_house.strip()
+        if meta.has_field("student_group") and (student_group or "").strip():
+            ev_dict["student_group"] = student_group.strip()
+
+        ev = frappe.get_doc(ev_dict)
+
+        selected_ids = json.loads(student_ids_json or "[]")
+        for sid in selected_ids:
+            if sid and frappe.db.exists("Student", sid):
+                ev.append("event_participants", {"reference_doctype": "Student", "reference_docname": sid})
+
+        ev.insert(ignore_permissions=True)
+
+        slip_res = {"created": 0, "skipped": 0}
+        if cint(gen_slips) and (selected_ids or (student_group or "").strip()):
+            try:
+                from a1its_schoolsports.roster_sync import generate_event_consent_slips
+                slip_res = generate_event_consent_slips(ev.name)
+            except Exception:
+                pass
+
+        frappe.db.commit()
+        return {"ok": 1, "event_name": ev.name, "slips_created": slip_res.get("created", 0)}
+    finally:
+        frappe.set_user(orig_user)
+
+@frappe.whitelist(allow_guest=True)
+def add_mobile_participants(event_name, student_group="", student_ids_json="[]", gen_slips=1, coach_pin="", hp="", ans="", ts="", sig=""):
+    _check_rate_limit("add_part", limit=20, window=600)
+    _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
+    _verify_coach_pin(coach_pin)
+
+    if not event_name or not frappe.db.exists("Event", event_name):
+        frappe.throw("Please select a valid Event.")
+
+    orig_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        ev = frappe.get_doc("Event", event_name)
+        existing = {
+            r.reference_docname
+            for r in (ev.event_participants or [])
+            if r.reference_doctype == "Student"
+        }
+
+        to_add = []
+        sg = (student_group or "").strip()
+        if sg and frappe.db.exists("DocType", "Student Group") and frappe.db.exists("Student Group", sg):
+            sg_doc = frappe.get_doc("Student Group", sg)
+            for s in (getattr(sg_doc, "students", None) or []):
+                if getattr(s, "active", 1) and getattr(s, "student", None):
+                    to_add.append(s.student)
+
+        for sid in json.loads(student_ids_json or "[]"):
+            if sid:
+                to_add.append(sid)
+
+        added = 0
+        for sid in dict.fromkeys(to_add):
+            if sid not in existing and frappe.db.exists("Student", sid):
+                ev.append("event_participants", {"reference_doctype": "Student", "reference_docname": sid})
+                existing.add(sid)
+                added += 1
+
+        if added == 0 and not sg:
+            frappe.throw("No new students selected (or selected students are already registered on this event).")
+
+        ev.save(ignore_permissions=True)
+
+        slip_res = {"created": 0}
+        if cint(gen_slips):
+            try:
+                from a1its_schoolsports.roster_sync import generate_event_consent_slips
+                slip_res = generate_event_consent_slips(ev.name)
+            except Exception:
+                pass
+
+        frappe.db.commit()
+        return {"ok": 1, "added": added, "slips_created": slip_res.get("created", 0)}
     finally:
         frappe.set_user(orig_user)
 
@@ -163,10 +301,7 @@ def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode, 
 def submit_mobile_score(sport, home_team, away_team, home_score=0, away_score=0, age_group="", highlights="", coach_pin="", hp="", ans="", ts="", sig=""):
     _check_rate_limit("score", limit=15, window=600)
     _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
-    if _is_coach_pin_required():
-        expected_pin = (frappe.db.get_single_value("SchoolSport Settings", "coach_score_pin") or "").strip()
-        if not expected_pin or not hmac.compare_digest((coach_pin or "").strip(), expected_pin):
-            frappe.throw("Invalid Coach Security PIN. Please check with the Sports Director.")
+    _verify_coach_pin(coach_pin)
     ht, at = (home_team or "").strip()[:60], (away_team or "").strip()[:60]
     if not ht or not at:
         frappe.throw("Enter both Home Team / House and Away Team / House.")
