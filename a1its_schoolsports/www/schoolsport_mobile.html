@@ -18,6 +18,7 @@
   .ssm-green { background: #16a34a; color: #fff; }
   .ssm-red { background: #dc2626; color: #fff; }
   .ssm-tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+  .ssm-sec-bar { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 </style>
 <div class="ssm-wrap">
   <div class="ssm-hero">
@@ -30,22 +31,29 @@
       <button type="button" class="ssm-tab" data-v="teacher">Teacher</button>
     </div>
   </div>
+
+  <!-- Hidden Honeypot against automated bots -->
+  <input id="ssm-hp" name="website_url" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
+
   <div class="ssm-box">
     <div style="display:flex;gap:8px;">
       <input id="ssm-q" class="ssm-in" style="margin-bottom:0;" placeholder="Search Student Name, ID, Mobile, or House...">
       <button type="button" id="ssm-go" class="ssm-btn ssm-teal" style="width:auto;">Search</button>
     </div>
   </div>
+
   <div class="ssm-view active" id="view-parent">
     <div class="ssm-box"><h4>Digital Consent &amp; Travel Slips</h4><div id="p-slips"><div style="font-size:13px;color:#64748b;">Search your child's name or mobile above.</div></div></div>
     <div class="ssm-box"><h4>Upcoming Fixtures &amp; Weather Updates</h4><div id="p-events"></div></div>
     <div class="ssm-box"><h4>Child's Sports Certificates</h4><div id="p-certs"><div style="font-size:13px;color:#64748b;">Search your child's name above to download PDF certificates.</div></div></div>
   </div>
+
   <div class="ssm-view" id="view-student">
     <div class="ssm-box"><h4>My Upcoming Races, Matches &amp; Bus Times</h4><div id="s-events"></div></div>
     <div class="ssm-box"><h4>Live House &amp; League Standings</h4><div id="s-standings"></div></div>
     <div class="ssm-box"><h4>My Achievement Certificates</h4><div id="s-certs"></div></div>
   </div>
+
   <div class="ssm-view" id="view-coach">
     <div class="ssm-box">
       <h4>Record Live Match / Track Score</h4>
@@ -59,18 +67,28 @@
       </div>
       <input id="c-note" class="ssm-in" placeholder="Goal Scorers / Race Time / Notes">
       {% if require_coach_pin %}<input type="password" id="c-pin" class="ssm-in" inputmode="numeric" placeholder="Coach Security PIN *">{% endif %}
+      <div class="ssm-sec-bar">
+        <span style="font-size:12.5px;font-weight:700;color:#0f2428;">Anti-Spam Check: <b>{{ q_text }} = ?</b></span>
+        <input type="number" id="c-ans" inputmode="numeric" placeholder="Answer" style="width:92px;height:36px;border:1px solid #0f766e;border-radius:7px;padding:0 8px;font-weight:700;">
+      </div>
       <button type="button" id="c-post" class="ssm-btn ssm-teal">Publish Score &amp; Update Standings</button>
     </div>
     <div class="ssm-box"><h4>Live House &amp; League Standings</h4><div id="c-standings"></div></div>
     <div class="ssm-box"><h4>Recent Match Results</h4><div id="c-results"></div></div>
   </div>
+
   <div class="ssm-view" id="view-teacher">
     <div class="ssm-box"><h4>Bus &amp; Travel Roll-Call Manifest</h4><div id="t-summary" style="font-size:12.5px;font-weight:700;color:#0f766e;margin-bottom:8px;"></div><div id="t-manifest"></div></div>
     <div class="ssm-box"><h4>Sports Equipment Issued to Coaches</h4><div id="t-gear"></div></div>
   </div>
 </div>
+
 <script>
 (function () {
+    const Q_TEXT = "{{ q_text }}";
+    const Q_TS = "{{ q_ts }}";
+    const Q_SIG = "{{ q_sig }}";
+
     document.querySelectorAll(".ssm-tab").forEach((b) => {
         b.onclick = () => {
             document.querySelectorAll(".ssm-tab").forEach((x) => x.classList.remove("active"));
@@ -79,13 +97,39 @@
             document.getElementById("view-" + b.dataset.v).classList.add("active");
         };
     });
+
     const esc = (v) => String(v || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const parseErr = (d, fallback) => {
+        if (d && d._server_messages) {
+            try { return JSON.parse(JSON.parse(d._server_messages)[0]).message || fallback; } catch (e) {}
+        }
+        return fallback;
+    };
+
     window.saveSlipMobile = (id, tok, dec) => {
         const g = (document.getElementById("gn-" + id)?.value || "").trim();
+        const ans = (document.getElementById("ga-" + id)?.value || "").trim();
         if (!g) return alert("Enter Guardian Full Name.");
-        const q = new URLSearchParams({ slip_id: id, token: tok, decision: dec, guardian_name: g, travel_mode: document.getElementById("gt-" + id)?.value || "School Bus (Round Trip)" });
-        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.submit_mobile_consent?" + q).then((r) => r.json()).then((d) => { if (d.message && d.message.ok) refreshMobile(); });
+        if (!ans) return alert("Please solve the Anti-Spam Security Check first.");
+        const q = new URLSearchParams({
+            slip_id: id,
+            token: tok,
+            decision: dec,
+            guardian_name: g,
+            travel_mode: document.getElementById("gt-" + id)?.value || "School Bus (Round Trip)",
+            hp: document.getElementById("ssm-hp").value || "",
+            ans: ans,
+            ts: Q_TS,
+            sig: Q_SIG,
+        });
+        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.submit_mobile_consent?" + q)
+            .then((r) => r.json())
+            .then((d) => {
+                if (d.message && d.message.ok) refreshMobile();
+                else alert(parseErr(d, "Security verification failed. Please check your answer."));
+            });
     };
+
     const refreshMobile = () => {
         const q = (document.getElementById("ssm-q").value || "").trim();
         fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.get_mobile_feed?search=" + encodeURIComponent(q))
@@ -94,27 +138,37 @@
                 const m = d.message || {};
                 const evHtml = (m.events || []).map((e) => `<div class="ssm-card">${e.weather_schedule_alert ? `<div class="ssm-tag" style="background:#fee2e2;color:#991b1b;margin-bottom:4px;">ALERT: ${esc(e.schedule_alert_note || "Schedule Updated")}</div>` : ""}<div><b>${esc(e.subject)}</b></div><div style="font-size:12px;color:#475569;">${esc(e.starts_on)} &bull; ${esc(e.venue_location || "Campus")}</div></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No upcoming fixtures.</div>`;
                 document.getElementById("p-events").innerHTML = evHtml; document.getElementById("s-events").innerHTML = evHtml;
+
                 const stHtml = (m.standings || []).length ? `<table class="table table-sm table-bordered" style="font-size:12px;margin:0;"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr></thead><tbody>${m.standings.map((r, i) => `<tr><td><b>${i+1}</b></td><td><b>${esc(r.team)}</b></td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gd}</td><td><b style="color:#0f766e;">${r.pts}</b></td></tr>`).join("")}</tbody></table>` : `<div style="font-size:13px;color:#64748b;">No match results yet.</div>`;
                 document.getElementById("s-standings").innerHTML = stHtml; document.getElementById("c-standings").innerHTML = stHtml;
+
                 const certHtml = (m.certs || []).map((c) => `<div class="ssm-card" style="display:flex;justify-content:space-between;align-items:center;"><div><b>${esc(c.achievement_title)}</b><div style="font-size:12px;color:#475569;">${esc(c.student_name)}</div></div><a href="${c.print_url}" target="_blank" class="ssm-btn ssm-teal" style="width:auto;padding:6px 10px;font-size:12px;">PDF</a></div>`).join("") || `<div style="font-size:13px;color:#64748b;">Search student name above.</div>`;
                 document.getElementById("p-certs").innerHTML = certHtml; document.getElementById("s-certs").innerHTML = certHtml;
+
                 if (q) {
                     document.getElementById("p-slips").innerHTML = (m.slips || []).map((s) => {
                         const pend = s.consent_status === "Pending";
-                        return `<div class="ssm-card"><b>${esc(s.student_name)}</b> (${esc(s.consent_status)})<div style="font-size:12px;margin:4px 0;">Fixture: <b>${esc(s.ev_title || s.event_ref)}</b></div>${pend ? `<input id="gn-${esc(s.name)}" class="ssm-in" placeholder="Guardian Name *" value="${esc(s.guardian_name || "")}"><select id="gt-${esc(s.name)}" class="ssm-in"><option>School Bus (Round Trip)</option><option>Parent Drop-Off &amp; Pick-Up</option><option>Private Lift Club</option><option>Own Transport</option></select><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="ssm-btn ssm-green" onclick="saveSlipMobile('${esc(s.name)}','${esc(s.token)}','Attending - Approved')">Approve</button><button class="ssm-btn ssm-red" onclick="saveSlipMobile('${esc(s.name)}','${esc(s.token)}','Not Attending - Declined')">Decline</button></div>` : `<div style="font-size:12px;color:#166534;">Travel: <b>${esc(s.travel_arrangement)}</b></div>`}</div>`;
+                        return `<div class="ssm-card"><b>${esc(s.student_name)}</b> (${esc(s.consent_status)})<div style="font-size:12px;margin:4px 0;">Fixture: <b>${esc(s.ev_title || s.event_ref)}</b></div>${pend ? `<input id="gn-${esc(s.name)}" class="ssm-in" placeholder="Guardian Name *" value="${esc(s.guardian_name || "")}"><select id="gt-${esc(s.name)}" class="ssm-in"><option>School Bus (Round Trip)</option><option>Parent Drop-Off &amp; Pick-Up</option><option>Private Lift Club</option><option>Own Transport</option></select><div class="ssm-sec-bar"><span style="font-size:12px;font-weight:700;">Anti-Spam Check: <b>${esc(Q_TEXT)} = ?</b></span><input type="number" id="ga-${esc(s.name)}" inputmode="numeric" placeholder="Ans" style="width:80px;height:34px;border:1px solid #0f766e;border-radius:7px;padding:0 8px;font-weight:700;"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="ssm-btn ssm-green" onclick="saveSlipMobile('${esc(s.name)}','${esc(s.token)}','Attending - Approved')">Approve</button><button class="ssm-btn ssm-red" onclick="saveSlipMobile('${esc(s.name)}','${esc(s.token)}','Not Attending - Declined')">Decline</button></div>` : `<div style="font-size:12px;color:#166534;">Travel: <b>${esc(s.travel_arrangement)}</b></div>`}</div>`;
                     }).join("") || `<div style="font-size:13px;color:#64748b;">No slips matched.</div>`;
                 }
+
                 document.getElementById("c-results").innerHTML = (m.results || []).map((r) => `<div class="ssm-card"><b>${esc(r.home_team)} ${r.home_score} - ${r.away_score} ${esc(r.away_team)}</b> (${esc(r.sport)})</div>`).join("") || `<div style="font-size:13px;color:#64748b;">No scores logged yet.</div>`;
+
                 const man = m.manifest || [];
                 const bus = man.filter((x) => x.consent_status === "Attending - Approved" && (x.travel_arrangement || "").includes("Bus")).length;
                 document.getElementById("t-summary").textContent = `Total Athletes: ${man.length} | School Bus Riders: ${bus}`;
                 document.getElementById("t-manifest").innerHTML = man.map((x) => `<div class="ssm-card"><b>${esc(x.student_name)}</b> &mdash; <b>${esc(x.consent_status)}</b> (${esc(x.travel_arrangement || "Pending")})</div>`).join("") || `<div style="font-size:13px;color:#64748b;">No slips yet.</div>`;
+
                 document.getElementById("t-gear").innerHTML = (m.gear || []).map((g) => `<div class="ssm-card"><div style="display:flex;justify-content:space-between;align-items:center;"><b>${esc(g.item_name)} (${g.qty} ${esc(g.uom)})</b><span class="ssm-tag" style="background:${g.status === 'Issued Out' ? '#fee2e2;color:#991b1b' : '#dcfce7;color:#166534'}">${esc(g.status)}</span></div><div style="font-size:12px;color:#475569;margin-top:4px;">Coach: <b>${esc(g.coach)}</b> &bull; ${esc(g.purpose || '')}</div><div style="font-size:11.5px;color:#0f766e;font-weight:700;margin-top:2px;">&#128197; ${esc(g.posting_date || '')} at ${esc(g.posting_time || '')} (${esc(g.name)})</div></div>`).join("") || `<div style="font-size:13px;color:#64748b;">No gear issued yet.</div>`;
             });
     };
+
     document.getElementById("ssm-go").onclick = refreshMobile;
     document.getElementById("ssm-q").onkeyup = (e) => { if (e.key === "Enter") refreshMobile(); };
+
     document.getElementById("c-post").onclick = () => {
+        const ans = (document.getElementById("c-ans")?.value || "").trim();
+        if (!ans) return alert("Please solve the Anti-Spam Security Check first.");
         const q = new URLSearchParams({
             sport: document.getElementById("c-sport").value,
             age_group: document.getElementById("c-age").value,
@@ -124,18 +178,26 @@
             away_score: document.getElementById("c-as").value,
             highlights: document.getElementById("c-note").value,
             coach_pin: (document.getElementById("c-pin")?.value || "").trim(),
+            hp: document.getElementById("ssm-hp").value || "",
+            ans: ans,
+            ts: Q_TS,
+            sig: Q_SIG,
         });
-        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.submit_mobile_score?" + q).then((r) => r.json()).then((d) => {
-            if (d.message && d.message.ok) {
-                document.getElementById("c-ht").value = ""; document.getElementById("c-at").value = ""; document.getElementById("c-note").value = "";
-                refreshMobile();
-            } else {
-                let msg = "Invalid Coach Security PIN or missing team names.";
-                if (d && d._server_messages) { try { msg = JSON.parse(JSON.parse(d._server_messages)[0]).message || msg; } catch (e) {} }
-                alert(msg);
-            }
-        });
+        fetch("/api/method/a1its_schoolsports.www.schoolsport_mobile.submit_mobile_score?" + q)
+            .then((r) => r.json())
+            .then((d) => {
+                if (d.message && d.message.ok) {
+                    document.getElementById("c-ht").value = "";
+                    document.getElementById("c-at").value = "";
+                    document.getElementById("c-note").value = "";
+                    document.getElementById("c-ans").value = "";
+                    refreshMobile();
+                } else {
+                    alert(parseErr(d, "Invalid Security Check, Coach PIN, or missing team names."));
+                }
+            });
     };
+
     refreshMobile();
 })();
 </script>

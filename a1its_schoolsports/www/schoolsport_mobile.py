@@ -1,14 +1,46 @@
 import hashlib
 import hmac
+import random
+import time
 import urllib.parse
 import frappe
 from frappe.utils import cint, now_datetime, today
 
 no_cache = 1
 
+def _secret_key():
+    return str(frappe.local.conf.get("encryption_key") or "sport-mobile-guard").encode()
+
 def _make_slip_token(slip_id):
-    key = str(frappe.local.conf.get("encryption_key") or "sport-consent-key").encode()
-    return hmac.new(key, (slip_id or "").encode(), hashlib.sha256).hexdigest()[:20]
+    return hmac.new(_secret_key(), (slip_id or "").encode(), hashlib.sha256).hexdigest()[:20]
+
+def _sign_challenge(ts, ans):
+    return hmac.new(_secret_key(), f"ssm::{int(ts)}::{int(ans)}".encode(), hashlib.sha256).hexdigest()[:24]
+
+def _check_rate_limit(bucket, limit=15, window=600):
+    ip = getattr(frappe.local, "request_ip", None) or "unknown"
+    key = f"ssm_rl:{bucket}:{ip}"
+    cache = frappe.cache()
+    cnt = cint(cache.get_value(key) or 0) + 1
+    cache.set_value(key, cnt, expires_in_sec=window)
+    if cnt > limit:
+        frappe.throw("Too many requests from your network. Please wait a few minutes and try again.")
+
+def _verify_human(hp="", ans="", ts="", sig="", min_dwell=3):
+    if (hp or "").strip():
+        frappe.throw("Spam check failed.")
+    try:
+        ts_int = int(ts or 0)
+        ans_int = int(str(ans or "").strip())
+    except Exception:
+        frappe.throw("Please enter the numeric Security Check answer.")
+    now_ts = int(time.time())
+    if now_ts - ts_int < min_dwell:
+        frappe.throw("Please wait a moment before submitting.")
+    if now_ts - ts_int > 7200:
+        frappe.throw("Security check expired. Please refresh the page and try again.")
+    if not hmac.compare_digest(str(sig or ""), _sign_challenge(ts_int, ans_int)):
+        frappe.throw("Incorrect Security Check answer. Please solve the math question.")
 
 def _is_coach_pin_required():
     if not frappe.db.exists("DocType", "SchoolSport Settings"):
@@ -19,10 +51,16 @@ def get_context(context):
     context.no_cache = 1
     context.school_name = frappe.db.get_single_value("Global Defaults", "default_company") or "SchoolSport Hub"
     context.require_coach_pin = _is_coach_pin_required()
+    a, b = random.randint(2, 9), random.randint(1, 8)
+    ts = int(time.time())
+    context.q_text = f"{a} + {b}"
+    context.q_ts = ts
+    context.q_sig = _sign_challenge(ts, a + b)
 
 @frappe.whitelist(allow_guest=True)
 def get_mobile_feed(search=""):
-    q = (search or "").strip().lower()
+    _check_rate_limit("feed", limit=45, window=600)
+    q = (search or "").strip().lower()[:60]
     orig_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
@@ -95,7 +133,9 @@ def get_mobile_feed(search=""):
         frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
-def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode):
+def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode, hp="", ans="", ts="", sig=""):
+    _check_rate_limit("consent", limit=12, window=600)
+    _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
     if not slip_id or not frappe.db.exists("Parent Consent Slip", slip_id):
         frappe.throw("Consent slip not found.")
     doc = frappe.get_doc("Parent Consent Slip", slip_id, ignore_permissions=True)
@@ -109,8 +149,8 @@ def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode):
     try:
         frappe.db.set_value("Parent Consent Slip", slip_id, {
             "consent_status": decision,
-            "guardian_name": (guardian_name or doc.guardian_name or "Parent").strip(),
-            "travel_arrangement": travel_mode or "School Bus (Round Trip)",
+            "guardian_name": (guardian_name or doc.guardian_name or "Parent").strip()[:80],
+            "travel_arrangement": (travel_mode or "School Bus (Round Trip)")[:60],
             "medical_verified": 1,
             "signed_on": now_datetime(),
         })
@@ -120,12 +160,14 @@ def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode):
         frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
-def submit_mobile_score(sport, home_team, away_team, home_score=0, away_score=0, age_group="", highlights="", coach_pin=""):
+def submit_mobile_score(sport, home_team, away_team, home_score=0, away_score=0, age_group="", highlights="", coach_pin="", hp="", ans="", ts="", sig=""):
+    _check_rate_limit("score", limit=15, window=600)
+    _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
     if _is_coach_pin_required():
         expected_pin = (frappe.db.get_single_value("SchoolSport Settings", "coach_score_pin") or "").strip()
         if not expected_pin or not hmac.compare_digest((coach_pin or "").strip(), expected_pin):
             frappe.throw("Invalid Coach Security PIN. Please check with the Sports Director.")
-    ht, at = (home_team or "").strip(), (away_team or "").strip()
+    ht, at = (home_team or "").strip()[:60], (away_team or "").strip()[:60]
     if not ht or not at:
         frappe.throw("Enter both Home Team / House and Away Team / House.")
 
@@ -134,14 +176,14 @@ def submit_mobile_score(sport, home_team, away_team, home_score=0, away_score=0,
     try:
         doc = frappe.get_doc({
             "doctype": "Sports Match Result",
-            "sport": sport or "Hockey",
-            "age_group": (age_group or "").strip() or None,
+            "sport": (sport or "Hockey")[:40],
+            "age_group": (age_group or "").strip()[:40] or None,
             "match_date": today(),
             "home_team": ht,
             "away_team": at,
             "home_score": cint(home_score),
             "away_score": cint(away_score),
-            "highlights": (highlights or "").strip(),
+            "highlights": (highlights or "").strip()[:240],
         })
         doc.insert(ignore_permissions=True)
         doc.submit()
