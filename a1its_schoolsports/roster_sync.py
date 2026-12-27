@@ -131,3 +131,30 @@ def validate_gear_status_after_submit(doc, method=None):
     if old_status == "Partially Returned" and new_status in ("Returned Complete", "Damaged / Lost"):
         return
     frappe.throw(f"Equipment Return Status is locked once submitted (current status: '{old_status}').")
+
+def validate_no_duplicate_gear_return(doc, method=None):
+    if doc.purpose != "Material Receipt":
+        return
+    remarks = (doc.remarks or "").strip()
+    prefix = "Return of Sports Gear from "
+    if not remarks.startswith(prefix):
+        return
+    src_name = remarks[len(prefix):].strip().split()[0]
+    if not src_name or not frappe.db.exists("Stock Entry", src_name):
+        return
+
+    src_status = frappe.db.get_value("Stock Entry", src_name, "gear_return_status")
+    if src_status == "Returned Complete":
+        frappe.throw(f"Sports gear for {src_name} has already been Returned Complete. Duplicate return is not allowed.")
+
+    existing_receipt = frappe.db.exists(
+        "Stock Entry",
+        {
+            "docstatus": 1,
+            "purpose": "Material Receipt",
+            "remarks": ["like", f"Return of Sports Gear from {src_name}%"],
+            "name": ["!=", doc.name],
+        },
+    )
+    if existing_receipt:
+        frappe.throw(f"A return Material Receipt ({existing_receipt}) has already been submitted for {src_name}.")
