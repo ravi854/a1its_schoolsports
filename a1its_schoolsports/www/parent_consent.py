@@ -59,7 +59,10 @@ def fetch_student_guardian_details(student_id):
 
 def assign_slip_token(doc, method=None):
     if doc.name and not doc.consent_token:
-        doc.consent_token = make_token(doc.name)
+        tok = make_token(doc.name)
+        doc.consent_token = tok
+        if method == "after_insert" and frappe.db.exists("Parent Consent Slip", doc.name):
+            frappe.db.set_value("Parent Consent Slip", doc.name, "consent_token", tok, update_modified=False)
     if doc.student and (not doc.guardian_name or not doc.guardian_mobile or not doc.guardian_email):
         info = fetch_student_guardian_details(doc.student)
         if not doc.guardian_name and info.get("guardian_name"):

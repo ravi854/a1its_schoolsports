@@ -29,7 +29,7 @@ website_route_rules = [
 
 doc_events = {
     "Parent Consent Slip": {
-        "before_insert": "a1its_schoolsports.www.parent_consent.assign_slip_token"
+        "before_insert": "a1its_schoolsports.www.parent_consent.assign_slip_token", "after_insert": "a1its_schoolsports.www.parent_consent.assign_slip_token"
     },
     "Stock Entry": {
         "on_submit": "a1its_schoolsports.roster_sync.mark_gear_returned_on_receipt_submit",
