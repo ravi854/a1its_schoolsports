@@ -204,10 +204,15 @@ def get_mobile_feed(search=""):
 
         sports = []
         if frappe.db.exists("DocType", "Sport Discipline"):
+            sd_meta = frappe.get_meta("Sport Discipline")
+            sd_fields = ["sport_name", "scoreboard_layout"]
+            for opt in ("custom_unit_label", "custom_period_label", "custom_stat_label"):
+                if sd_meta.has_field(opt):
+                    sd_fields.append(opt)
             sports = frappe.get_all(
                 "Sport Discipline",
                 filters={"enabled": 1},
-                fields=["sport_name", "scoreboard_layout"],
+                fields=sd_fields,
                 order_by="sort_order asc, sport_name asc",
                 limit_page_length=100,
             )

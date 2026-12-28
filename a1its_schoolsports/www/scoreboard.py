@@ -6,10 +6,15 @@ no_cache = 1
 
 def _get_sport_catalog():
     if frappe.db.exists("DocType", "Sport Discipline"):
+        meta = frappe.get_meta("Sport Discipline")
+        fields = ["sport_name", "scoreboard_layout"]
+        for opt in ("custom_unit_label", "custom_period_label", "custom_theme_color", "custom_stat_label", "custom_win_pts", "custom_draw_pts"):
+            if meta.has_field(opt):
+                fields.append(opt)
         rows = frappe.get_all(
             "Sport Discipline",
             filters={"enabled": 1},
-            fields=["sport_name", "scoreboard_layout"],
+            fields=fields,
             order_by="sort_order asc, sport_name asc",
             limit_page_length=100,
         )
@@ -35,7 +40,7 @@ def get_context(context):
     try:
         catalog = _get_sport_catalog()
         context.sports_list = [r["sport_name"] for r in catalog]
-        context.sport_layouts_json = json.dumps({r["sport_name"]: r["scoreboard_layout"] for r in catalog})
+        context.sport_configs_json = json.dumps({r["sport_name"]: r for r in catalog})
     finally:
         if switched:
             frappe.set_user(orig_user)
@@ -58,7 +63,7 @@ def get_scoreboard_data(sport="All"):
         frappe.set_user("Administrator")
     try:
         catalog = _get_sport_catalog()
-        layout_map = {r["sport_name"]: r["scoreboard_layout"] for r in catalog}
+        cfg_map = {r["sport_name"]: r for r in catalog}
 
         filters = {"docstatus": 1}
         if sport and sport != "All":
@@ -82,7 +87,9 @@ def get_scoreboard_data(sport="All"):
             )
 
             for r in results:
-                r["layout"] = layout_map.get(r.get("sport"), "Team Goals / Points")
+                cfg = cfg_map.get(r.get("sport"), {"scoreboard_layout": "Team Goals / Points"})
+                r["cfg"] = cfg
+                r["layout"] = cfg.get("scoreboard_layout") or "Team Goals / Points"
                 r["lanes"] = _parse_lanes(r.get("lane_results_json"))
                 if "Cricket" in r["layout"]:
                     try:
@@ -109,7 +116,8 @@ def get_scoreboard_data(sport="All"):
 
             for r in all_for_table:
                 sp = (r.get("sport") or "").strip()
-                lay = layout_map.get(sp, "Team Goals / Points")
+                cfg = cfg_map.get(sp, {})
+                lay = cfg.get("scoreboard_layout") or "Team Goals / Points"
                 lanes = _parse_lanes(r.get("lane_results_json"))
 
                 if "Track" in lay and lanes:
@@ -135,6 +143,10 @@ def get_scoreboard_data(sport="All"):
                 as_ = cint(r.get("away_score"))
                 if not ht or not at:
                     continue
+
+                win_pts = cint(cfg.get("custom_win_pts")) if lay == "Custom Layout (Define Own)" and cfg.get("custom_win_pts") is not None else 3
+                draw_pts = cint(cfg.get("custom_draw_pts")) if lay == "Custom Layout (Define Own)" and cfg.get("custom_draw_pts") is not None else 1
+
                 _ensure_team(ht)
                 _ensure_team(at)
                 table[ht]["p"] += 1
@@ -145,17 +157,17 @@ def get_scoreboard_data(sport="All"):
                 table[at]["ga"] += hs
                 if hs > as_:
                     table[ht]["w"] += 1
-                    table[ht]["pts"] += 3
+                    table[ht]["pts"] += win_pts
                     table[at]["l"] += 1
                 elif as_ > hs:
                     table[at]["w"] += 1
-                    table[at]["pts"] += 3
+                    table[at]["pts"] += win_pts
                     table[ht]["l"] += 1
                 else:
                     table[ht]["d"] += 1
                     table[at]["d"] += 1
-                    table[ht]["pts"] += 1
-                    table[at]["pts"] += 1
+                    table[ht]["pts"] += draw_pts
+                    table[at]["pts"] += draw_pts
 
             for row in table.values():
                 row["gd"] = row["gf"] - row["ga"]
@@ -164,7 +176,7 @@ def get_scoreboard_data(sport="All"):
 
         return {
             "sports": [r["sport_name"] for r in catalog],
-            "layouts": layout_map,
+            "configs": cfg_map,
             "featured": results[0] if results else None,
             "results": results,
             "standings": standings,

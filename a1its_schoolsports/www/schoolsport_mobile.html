@@ -91,6 +91,10 @@
             <input type="number" id="c-hs" class="ssm-in" placeholder="Home Score / Runs" value="0">
             <input type="number" id="c-as" class="ssm-in" placeholder="Away Score / Runs" value="0">
           </div>
+          <div id="c-custom-stats" style="display:none;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="c-cho" class="ssm-in" placeholder="Home Secondary Stat">
+            <input id="c-cao" class="ssm-in" placeholder="Away Secondary Stat">
+          </div>
         </div>
 
         <!-- CRICKET EXTRA FIELDS -->
@@ -338,7 +342,11 @@
                 const sports = m.sports || [];
                 if (sports.length) {
                     MOBILE_SPORT_LAYOUTS = {};
-                    sports.forEach((s) => { MOBILE_SPORT_LAYOUTS[s.sport_name] = s.scoreboard_layout; });
+                    window.MOBILE_SPORT_CFGS = {};
+                    sports.forEach((s) => {
+                        MOBILE_SPORT_LAYOUTS[s.sport_name] = s.scoreboard_layout;
+                        window.MOBILE_SPORT_CFGS[s.sport_name] = s;
+                    });
                     const curS1 = document.getElementById("c-sport").value;
                     const curS2 = document.getElementById("ev-sport").value;
                     const spOpts = sports.map((s) => `<option value="${esc(s.sport_name)}">${esc(s.sport_name)}</option>`).join("");
@@ -393,12 +401,26 @@
 
     document.getElementById("c-sport").onchange = function () {
         const sp = this.value;
-        const lay = MOBILE_SPORT_LAYOUTS[sp] || "";
+        const cfg = (window.MOBILE_SPORT_CFGS || {})[sp] || {};
+        const lay = cfg.scoreboard_layout || MOBILE_SPORT_LAYOUTS[sp] || "";
         const isCric = lay.includes("Cricket") || sp === "Cricket";
         const isTrack = lay.includes("Track") || sp === "Athletics" || sp === "Swimming";
+        const isCustom = lay === "Custom Layout (Define Own)";
         document.getElementById("c-cricket-fields").style.display = isCric ? "block" : "none";
         document.getElementById("c-track-fields").style.display = isTrack ? "block" : "none";
         document.getElementById("c-team-fields").style.display = isTrack ? "none" : "block";
+
+        const custBox = document.getElementById("c-custom-stats");
+        if (isCustom && cfg.custom_stat_label) {
+            custBox.style.display = "grid";
+            document.getElementById("c-cho").placeholder = `Home ${cfg.custom_stat_label}`;
+            document.getElementById("c-cao").placeholder = `Away ${cfg.custom_stat_label}`;
+        } else {
+            custBox.style.display = "none";
+        }
+        if (isCustom && cfg.custom_period_label && !document.getElementById("c-period").value) {
+            document.getElementById("c-period").placeholder = cfg.custom_period_label;
+        }
     };
 
     // 1. Live Score Submit
@@ -426,9 +448,9 @@
             home_score: document.getElementById("c-hs").value,
             away_score: document.getElementById("c-as").value,
             home_wickets: document.getElementById("c-hw").value,
-            home_overs: document.getElementById("c-ho").value,
+            home_overs: document.getElementById("c-ho").value || document.getElementById("c-cho")?.value || "",
             away_wickets: document.getElementById("c-aw").value,
-            away_overs: document.getElementById("c-ao").value,
+            away_overs: document.getElementById("c-ao").value || document.getElementById("c-cao")?.value || "",
             target_runs: document.getElementById("c-target").value,
             lane_results_json: JSON.stringify(lanes),
             highlights: document.getElementById("c-note").value,

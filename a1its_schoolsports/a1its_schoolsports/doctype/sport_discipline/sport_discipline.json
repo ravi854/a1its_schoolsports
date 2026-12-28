@@ -11,7 +11,15 @@
   "sport_name",
   "scoreboard_layout",
   "enabled",
-  "sort_order"
+  "sort_order",
+  "custom_sec",
+  "custom_unit_label",
+  "custom_period_label",
+  "custom_theme_color",
+  "custom_col_brk",
+  "custom_stat_label",
+  "custom_win_pts",
+  "custom_draw_pts"
  ],
  "fields": [
   {
@@ -28,7 +36,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Scoreboard Display Layout",
-   "options": "Team Goals / Points\nCricket (Runs / Wickets / Overs)\nRugby (Tries / Points)\nTrack / Lane Podium",
+   "options": "Team Goals / Points\nCricket (Runs / Wickets / Overs)\nRugby (Tries / Points)\nTrack / Lane Podium\nCustom Layout (Define Own)",
    "reqd": 1
   },
   {
@@ -44,13 +52,59 @@
    "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Display Order"
+  },
+  {
+   "depends_on": "eval:doc.scoreboard_layout=='Custom Layout (Define Own)'",
+   "fieldname": "custom_sec",
+   "fieldtype": "Section Break",
+   "label": "Custom Scoreboard Layout Builder"
+  },
+  {
+   "default": "POINTS",
+   "fieldname": "custom_unit_label",
+   "fieldtype": "Data",
+   "label": "Score Unit Label (e.g. SETS, POINTS, FRAMES, BOUTS)"
+  },
+  {
+   "default": "Period 1",
+   "fieldname": "custom_period_label",
+   "fieldtype": "Data",
+   "label": "Default Period / Set Format (e.g. Best of 3 Sets, Q1-Q4)"
+  },
+  {
+   "default": "Teal Stadium",
+   "fieldname": "custom_theme_color",
+   "fieldtype": "Select",
+   "label": "Scoreboard Theme Color",
+   "options": "Teal Stadium\nEmerald Pitch\nTrack Orange\nRoyal Indigo\nCrimson Arena\nChampionship Gold"
+  },
+  {
+   "fieldname": "custom_col_brk",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "custom_stat_label",
+   "fieldtype": "Data",
+   "label": "Secondary Stat Label (e.g. Games Won, Fouls, Penalties)"
+  },
+  {
+   "default": "3",
+   "fieldname": "custom_win_pts",
+   "fieldtype": "Int",
+   "label": "League Points per Win"
+  },
+  {
+   "default": "1",
+   "fieldname": "custom_draw_pts",
+   "fieldtype": "Int",
+   "label": "League Points per Draw"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-28 14:47:05.107056",
+ "modified": "2026-12-28 15:01:00.540725",
  "modified_by": "Administrator",
  "module": "A1its Schoolsports",
  "name": "Sport Discipline",
