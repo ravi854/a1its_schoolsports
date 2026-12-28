@@ -219,6 +219,7 @@
     const SEL_EV = new Map();
     const SEL_AP = new Map();
     let searchTimer = null;
+    let MOBILE_SPORT_LAYOUTS = {};
 
     document.querySelectorAll(".ssm-tab").forEach((b) => {
         b.onclick = () => {
@@ -333,6 +334,21 @@
                 const m = d.message || {};
 
 
+                // Populate dynamic sports & layouts
+                const sports = m.sports || [];
+                if (sports.length) {
+                    MOBILE_SPORT_LAYOUTS = {};
+                    sports.forEach((s) => { MOBILE_SPORT_LAYOUTS[s.sport_name] = s.scoreboard_layout; });
+                    const curS1 = document.getElementById("c-sport").value;
+                    const curS2 = document.getElementById("ev-sport").value;
+                    const spOpts = sports.map((s) => `<option value="${esc(s.sport_name)}">${esc(s.sport_name)}</option>`).join("");
+                    document.getElementById("c-sport").innerHTML = spOpts;
+                    document.getElementById("ev-sport").innerHTML = spOpts;
+                    if (curS1 && MOBILE_SPORT_LAYOUTS[curS1]) document.getElementById("c-sport").value = curS1;
+                    if (curS2 && MOBILE_SPORT_LAYOUTS[curS2]) document.getElementById("ev-sport").value = curS2;
+                    document.getElementById("c-sport").onchange();
+                }
+
                 // Populate dropdowns
                 const houses = m.houses || [];
                 document.getElementById("ev-house").innerHTML = `<option value="">-- Sports House --</option>` + houses.map((h) => `<option value="${esc(h)}">${esc(h)}</option>`).join("");
@@ -377,8 +393,9 @@
 
     document.getElementById("c-sport").onchange = function () {
         const sp = this.value;
-        const isCric = sp === "Cricket";
-        const isTrack = sp === "Athletics" || sp === "Swimming";
+        const lay = MOBILE_SPORT_LAYOUTS[sp] || "";
+        const isCric = lay.includes("Cricket") || sp === "Cricket";
+        const isTrack = lay.includes("Track") || sp === "Athletics" || sp === "Swimming";
         document.getElementById("c-cricket-fields").style.display = isCric ? "block" : "none";
         document.getElementById("c-track-fields").style.display = isTrack ? "block" : "none";
         document.getElementById("c-team-fields").style.display = isTrack ? "none" : "block";
@@ -389,7 +406,7 @@
         const ans = (document.getElementById("c-ans")?.value || "").trim();
         if (!ans) return alert("Please solve the Anti-Spam Security Check first.");
         const sp = document.getElementById("c-sport").value;
-        const isTrack = sp === "Athletics" || sp === "Swimming";
+        const isTrack = (MOBILE_SPORT_LAYOUTS[sp] || "").includes("Track") || sp === "Athletics" || sp === "Swimming";
         const lanes = [];
         if (isTrack) {
             [1, 2, 3].forEach((pos) => {

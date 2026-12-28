@@ -31,10 +31,10 @@
   {
    "default": "Hockey",
    "fieldname": "sport",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Sport / Discipline",
-   "options": "Athletics\nHockey\nNetball\nRugby\nSoccer\nSwimming\nCricket\nOther",
+   "options": "Sport Discipline",
    "reqd": 1
   },
   {
@@ -145,7 +145,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-28 14:36:32.424818",
+ "modified": "2026-12-28 14:47:06.337905",
  "modified_by": "Administrator",
  "module": "A1its Schoolsports",
  "name": "Sports Match Result",

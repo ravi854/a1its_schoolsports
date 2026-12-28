@@ -202,7 +202,28 @@ def get_mobile_feed(search=""):
                 LIMIT 30
             """, as_dict=True)
 
+        sports = []
+        if frappe.db.exists("DocType", "Sport Discipline"):
+            sports = frappe.get_all(
+                "Sport Discipline",
+                filters={"enabled": 1},
+                fields=["sport_name", "scoreboard_layout"],
+                order_by="sort_order asc, sport_name asc",
+                limit_page_length=100,
+            )
+        if not sports:
+            sports = [
+                {"sport_name": "Hockey", "scoreboard_layout": "Team Goals / Points"},
+                {"sport_name": "Athletics", "scoreboard_layout": "Track / Lane Podium"},
+                {"sport_name": "Netball", "scoreboard_layout": "Team Goals / Points"},
+                {"sport_name": "Rugby", "scoreboard_layout": "Rugby (Tries / Points)"},
+                {"sport_name": "Soccer", "scoreboard_layout": "Team Goals / Points"},
+                {"sport_name": "Swimming", "scoreboard_layout": "Track / Lane Podium"},
+                {"sport_name": "Cricket", "scoreboard_layout": "Cricket (Runs / Wickets / Overs)"},
+            ]
+
         return {
+            "sports": sports,
             "events": events,
             "houses": houses,
             "groups": groups,
@@ -379,7 +400,9 @@ def submit_mobile_score(sport, home_team, away_team="", home_score=0, away_score
     _verify_coach_pin(coach_pin)
     sp = (sport or "Hockey")[:40]
     ht = (home_team or "").strip()[:60]
-    at = (away_team or ("Track Final" if sp in ("Athletics", "Swimming") else "")).strip()[:60]
+    lay = frappe.db.get_value("Sport Discipline", sp, "scoreboard_layout") if frappe.db.exists("DocType", "Sport Discipline") else ""
+    is_track_sp = ("Track" in (lay or "")) or (sp in ("Athletics", "Swimming"))
+    at = (away_team or ("Track Final" if is_track_sp else "")).strip()[:60]
     if not ht or not at:
         frappe.throw("Enter the Event / Home Team and Away Team / Division.")
 

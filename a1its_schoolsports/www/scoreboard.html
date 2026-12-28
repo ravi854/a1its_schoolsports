@@ -59,8 +59,9 @@
   </div>
 
   <div class="sb-pills" id="sb-pills">
-    {% for sp in ["All", "Hockey", "Athletics", "Netball", "Rugby", "Soccer", "Swimming", "Cricket"] %}
-    <button type="button" class="sb-pill {{ 'active' if sp == 'All' else '' }}" data-sport="{{ sp }}">{{ sp }}</button>
+    <button type="button" class="sb-pill active" data-sport="All">All</button>
+    {% for sp in sports_list %}
+    <button type="button" class="sb-pill" data-sport="{{ sp }}">{{ sp }}</button>
     {% endfor %}
   </div>
 
@@ -91,6 +92,7 @@
 <script>
 (function () {
     let curSport = "All";
+    let SPORT_LAYOUTS = {{ sport_layouts_json | safe }};
     let lastSig = "";
     let soundOn = true;
 
@@ -149,19 +151,19 @@
 
         if (!f) {
             document.getElementById("sb-feat-meta").textContent = `${curSport.toUpperCase()} SCOREBOARD`;
-            if (curSport === "Cricket") {
+            if ((SPORT_LAYOUTS[curSport] || "").includes("Cricket")) {
                 hero.classList.add("cricket");
                 periodEl.textContent = "1st Innings";
                 periodEl.style.display = "inline-block";
                 bodyEl.innerHTML = `<div class="sb-match-grid"><div><div class="sb-team">Batting 1st</div><div class="sb-sub">Overs: 0.0 &bull; CRR: 0.00</div></div><div class="sb-score-box"><span class="sb-num">0/0</span><span class="sb-sep">vs</span><span class="sb-num">0/0</span></div><div><div class="sb-team">Bowling / Batting 2nd</div><div class="sb-sub">Overs: 0.0 &bull; CRR: 0.00</div></div></div>`;
                 notesEl.textContent = "Post Cricket Runs, Wickets & Overs via + Post Score (Coach)";
-            } else if (curSport === "Athletics" || curSport === "Swimming") {
+            } else if ((SPORT_LAYOUTS[curSport] || "").includes("Track")) {
                 hero.classList.add("track");
                 periodEl.textContent = "Heat / Final";
                 periodEl.style.display = "inline-block";
                 bodyEl.innerHTML = `<div style="font-size:22px;font-weight:900;color:#fff;margin-top:8px;">${curSport} Track &amp; Lane Leaderboard</div><table class="sb-lane-tbl"><thead><tr><th>Place</th><th>Athlete</th><th>Sports House</th><th>Time / Mark</th><th>House Pts</th></tr></thead><tbody><tr><td><b style="color:#fbbf24;">🥇 1st</b></td><td style="color:#94a3b8;">Awaiting Finishers...</td><td>-</td><td>00.00s</td><td>+10 pts</td></tr><tr><td><b style="color:#fbbf24;">🥈 2nd</b></td><td style="color:#94a3b8;">-</td><td>-</td><td>00.00s</td><td>+7 pts</td></tr><tr><td><b style="color:#fbbf24;">🥉 3rd</b></td><td style="color:#94a3b8;">-</td><td>-</td><td>00.00s</td><td>+5 pts</td></tr></tbody></table>`;
                 notesEl.textContent = "Post Podium Finishers & Times via + Post Score (Coach)";
-            } else if (curSport === "Rugby") {
+            } else if ((SPORT_LAYOUTS[curSport] || "").includes("Rugby")) {
                 hero.classList.add("rugby");
                 periodEl.textContent = "1st Half";
                 periodEl.style.display = "inline-block";
@@ -181,7 +183,7 @@
         }
 
         // 1. CRICKET SCOREBOARD (Runs/Wickets + Overs + Run Rate + Target)
-        if (f.sport === "Cricket") {
+        if ((f.layout || SPORT_LAYOUTS[f.sport] || "").includes("Cricket")) {
             hero.classList.add("cricket");
             const hOv = f.home_overs ? `Overs: ${esc(f.home_overs)}${f.home_crr ? ` • CRR: ${f.home_crr}` : ""}` : "1st Innings";
             const aOv = f.away_overs ? `Overs: ${esc(f.away_overs)}${f.away_crr ? ` • CRR: ${f.away_crr}` : ""}` : "2nd Innings";
@@ -210,7 +212,7 @@
         }
 
         // 2. ATHLETICS & SWIMMING SCOREBOARD (Lane / Podium Leaderboard + Finish Times + House Points)
-        if (f.sport === "Athletics" || f.sport === "Swimming") {
+        if ((f.layout || SPORT_LAYOUTS[f.sport] || "").includes("Track")) {
             hero.classList.add("track");
             const lanes = f.lanes || [];
             if (lanes.length) {
@@ -249,12 +251,12 @@
         }
 
         // 3. RUGBY SCOREBOARD (Points + Half / Tries Breakdown)
-        if (f.sport === "Rugby") {
+        if ((f.layout || SPORT_LAYOUTS[f.sport] || "").includes("Rugby")) {
             hero.classList.add("rugby");
         }
 
         // 4. SOCCER / HOCKEY / NETBALL / RUGBY MATCH SCOREBOARD
-        const unitLabel = f.sport === "Rugby" ? "POINTS" : "GOALS";
+        const unitLabel = (f.layout || SPORT_LAYOUTS[f.sport] || "").includes("Rugby") ? "POINTS" : "GOALS";
         bodyEl.innerHTML = `
             <div class="sb-match-grid">
                 <div>
@@ -276,10 +278,10 @@
     };
 
     const formatMiniScore = (r) => {
-        if (r.sport === "Cricket") {
+        if ((r.layout || SPORT_LAYOUTS[r.sport] || "").includes("Cricket")) {
             return `${r.home_score}/${r.home_wickets || 0} vs ${r.away_score}/${r.away_wickets || 0}`;
         }
-        if ((r.sport === "Athletics" || r.sport === "Swimming") && (r.lanes || []).length) {
+        if ((r.layout || SPORT_LAYOUTS[r.sport] || "").includes("Track") && (r.lanes || []).length) {
             const top = r.lanes[0];
             return `🥇 ${top.athlete} (${top.mark})`;
         }
@@ -291,6 +293,7 @@
             .then((r) => r.json())
             .then((d) => {
                 const m = d.message || {};
+                if (m.layouts) SPORT_LAYOUTS = m.layouts;
                 const f = m.featured;
                 const sig = f ? `${f.name}:${f.home_score}:${f.away_score}:${f.modified}:${(m.results || []).length}` : "empty";
 
@@ -305,7 +308,7 @@
 
                 renderFeaturedBoard(f);
 
-                const isTrackOnly = curSport === "Athletics" || curSport === "Swimming";
+                const isTrackOnly = (SPORT_LAYOUTS[curSport] || "").includes("Track");
                 document.getElementById("sb-st-title").innerHTML = isTrackOnly
                     ? "&#127942; Live Inter-House Athletics / Swimming Points"
                     : "&#127942; Live House &amp; League Standings";

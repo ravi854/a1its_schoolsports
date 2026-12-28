@@ -4,9 +4,41 @@ from frappe.utils import cint, flt
 
 no_cache = 1
 
+def _get_sport_catalog():
+    if frappe.db.exists("DocType", "Sport Discipline"):
+        rows = frappe.get_all(
+            "Sport Discipline",
+            filters={"enabled": 1},
+            fields=["sport_name", "scoreboard_layout"],
+            order_by="sort_order asc, sport_name asc",
+            limit_page_length=100,
+        )
+        if rows:
+            return rows
+    return [
+        {"sport_name": "Hockey", "scoreboard_layout": "Team Goals / Points"},
+        {"sport_name": "Athletics", "scoreboard_layout": "Track / Lane Podium"},
+        {"sport_name": "Netball", "scoreboard_layout": "Team Goals / Points"},
+        {"sport_name": "Rugby", "scoreboard_layout": "Rugby (Tries / Points)"},
+        {"sport_name": "Soccer", "scoreboard_layout": "Team Goals / Points"},
+        {"sport_name": "Swimming", "scoreboard_layout": "Track / Lane Podium"},
+        {"sport_name": "Cricket", "scoreboard_layout": "Cricket (Runs / Wickets / Overs)"},
+    ]
+
 def get_context(context):
     context.no_cache = 1
     context.school_name = frappe.db.get_single_value("Global Defaults", "default_company") or "A1ITS SchoolSports"
+    orig_user = frappe.session.user
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
+    try:
+        catalog = _get_sport_catalog()
+        context.sports_list = [r["sport_name"] for r in catalog]
+        context.sport_layouts_json = json.dumps({r["sport_name"]: r["scoreboard_layout"] for r in catalog})
+    finally:
+        if switched:
+            frappe.set_user(orig_user)
 
 def _parse_lanes(raw):
     if not raw:
@@ -25,6 +57,9 @@ def get_scoreboard_data(sport="All"):
     if switched:
         frappe.set_user("Administrator")
     try:
+        catalog = _get_sport_catalog()
+        layout_map = {r["sport_name"]: r["scoreboard_layout"] for r in catalog}
+
         filters = {"docstatus": 1}
         if sport and sport != "All":
             filters["sport"] = sport
@@ -47,9 +82,9 @@ def get_scoreboard_data(sport="All"):
             )
 
             for r in results:
+                r["layout"] = layout_map.get(r.get("sport"), "Team Goals / Points")
                 r["lanes"] = _parse_lanes(r.get("lane_results_json"))
-                # Calculate Cricket Run Rate if overs provided
-                if r.get("sport") == "Cricket":
+                if "Cricket" in r["layout"]:
                     try:
                         ov = flt(r.get("home_overs") or 0)
                         r["home_crr"] = round(cint(r.get("home_score")) / ov, 2) if ov > 0 else 0
@@ -74,10 +109,10 @@ def get_scoreboard_data(sport="All"):
 
             for r in all_for_table:
                 sp = (r.get("sport") or "").strip()
+                lay = layout_map.get(sp, "Team Goals / Points")
                 lanes = _parse_lanes(r.get("lane_results_json"))
 
-                # Track / Swimming heats award house points directly per lane finisher
-                if sp in ("Athletics", "Swimming") and lanes:
+                if "Track" in lay and lanes:
                     seen_houses = set()
                     for ln in lanes:
                         hs_name = (ln.get("house") or "").strip()
@@ -128,6 +163,8 @@ def get_scoreboard_data(sport="All"):
             standings.sort(key=lambda x: (-x["pts"], -x["gd"], -x["gf"], x["team"]))
 
         return {
+            "sports": [r["sport_name"] for r in catalog],
+            "layouts": layout_map,
             "featured": results[0] if results else None,
             "results": results,
             "standings": standings,
