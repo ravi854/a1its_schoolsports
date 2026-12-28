@@ -544,6 +544,8 @@
                 }
                 lastSig = sig;
 
+                const activeTimerSport = (curSport === "All" && f && f.sport) ? f.sport : curSport;
+                syncTimerBarForSport(activeTimerSport);
                 renderFeaturedBoard(f);
 
                 const curLay = (SPORT_CONFIGS[curSport] || {}).scoreboard_layout || "";
