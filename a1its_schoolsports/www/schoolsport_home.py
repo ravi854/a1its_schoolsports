@@ -17,7 +17,9 @@ def get_context(context):
     context.is_logged_in = frappe.session.user != "Guest"
 
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         # 1. Upcoming Fixtures & Weather Alerts
         ev_fields = ["name", "subject", "starts_on", "ends_on"]
@@ -96,4 +98,5 @@ def get_context(context):
         context.total_certs = frappe.db.count("Sports Certificate", {"docstatus": 1}) if frappe.db.exists("DocType", "Sports Certificate") else 0
         context.total_approved = frappe.db.count("Parent Consent Slip", {"consent_status": "Attending - Approved"}) if frappe.db.exists("DocType", "Parent Consent Slip") else 0
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)

@@ -21,7 +21,9 @@ def _parse_lanes(raw):
 def get_scoreboard_data(sport="All"):
     sport = (sport or "All").strip()
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         filters = {"docstatus": 1}
         if sport and sport != "All":
@@ -131,4 +133,5 @@ def get_scoreboard_data(sport="All"):
             "standings": standings,
         }
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)

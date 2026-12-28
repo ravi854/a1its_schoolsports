@@ -84,7 +84,9 @@ def search_mobile_students(query="", house="", group=""):
         return []
 
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         candidate_ids = None
         if group and frappe.db.exists("DocType", "Student Group") and frappe.db.exists("Student Group", group):
@@ -119,14 +121,17 @@ def search_mobile_students(query="", house="", group=""):
             limit_page_length=15,
         )
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
 def get_mobile_feed(search=""):
     _check_rate_limit("feed", limit=60, window=600)
     q = (search or "").strip().lower()[:60]
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         ev_fields = ["name", "subject", "starts_on", "ends_on"]
         ev_meta = frappe.get_meta("Event")
@@ -209,7 +214,8 @@ def get_mobile_feed(search=""):
             "gear": gear,
         }
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
 def create_mobile_event(subject, starts_on, sport="Athletics", venue="", venue_address="", venue_geo="", bus_time="", sports_house="", student_group="", student_ids_json="[]", gen_slips=1, coach_pin="", hp="", ans="", ts="", sig=""):
@@ -227,7 +233,9 @@ def create_mobile_event(subject, starts_on, sport="Athletics", venue="", venue_a
     end_dt = add_to_date(start_dt, hours=2)
 
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         ev_dict = {
             "doctype": "Event",
@@ -272,7 +280,8 @@ def create_mobile_event(subject, starts_on, sport="Athletics", venue="", venue_a
         frappe.db.commit()
         return {"ok": 1, "event_name": ev.name, "slips_created": slip_res.get("created", 0)}
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
 def add_mobile_participants(event_name, student_group="", student_ids_json="[]", gen_slips=1, coach_pin="", hp="", ans="", ts="", sig=""):
@@ -284,7 +293,9 @@ def add_mobile_participants(event_name, student_group="", student_ids_json="[]",
         frappe.throw("Please select a valid Event.")
 
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         ev = frappe.get_doc("Event", event_name)
         existing = {
@@ -328,7 +339,8 @@ def add_mobile_participants(event_name, student_group="", student_ids_json="[]",
         frappe.db.commit()
         return {"ok": 1, "added": added, "slips_created": slip_res.get("created", 0)}
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
 def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode, hp="", ans="", ts="", sig=""):
@@ -343,7 +355,9 @@ def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode, 
         frappe.throw("Select Approve or Decline.")
 
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         frappe.db.set_value("Parent Consent Slip", slip_id, {
             "consent_status": decision,
@@ -355,7 +369,8 @@ def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode, 
         frappe.db.commit()
         return {"ok": 1}
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
 def submit_mobile_score(sport, home_team, away_team="", home_score=0, away_score=0, age_group="", match_period="", home_wickets=0, home_overs="", away_wickets=0, away_overs="", target_runs="", lane_results_json="[]", highlights="", coach_pin="", hp="", ans="", ts="", sig=""):
@@ -369,7 +384,9 @@ def submit_mobile_score(sport, home_team, away_team="", home_score=0, away_score
         frappe.throw("Enter the Event / Home Team and Away Team / Division.")
 
     orig_user = frappe.session.user
-    frappe.set_user("Administrator")
+    switched = orig_user == "Guest"
+    if switched:
+        frappe.set_user("Administrator")
     try:
         meta = frappe.get_meta("Sports Match Result")
         payload = {
@@ -403,4 +420,5 @@ def submit_mobile_score(sport, home_team, away_team="", home_score=0, away_score
         frappe.db.commit()
         return {"ok": 1, "name": doc.name}
     finally:
-        frappe.set_user(orig_user)
+        if switched:
+            frappe.set_user(orig_user)
