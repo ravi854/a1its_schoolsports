@@ -80,19 +80,67 @@ def assign_slip_token(doc, method=None):
             doc.guardian_email = info["guardian_email"]
 
 @frappe.whitelist(allow_guest=True)
-def find_slip(slip_id, student_id, hp="", ans="", ts="", sig=""):
+def find_slip(slip_or_contact, student_id, hp="", ans="", ts="", sig=""):
     if (hp or "").strip():
         frappe.throw("Blocked.")
     if int(time.time()) - int(ts or 0) < 3 or not hmac.compare_digest(str(sig), sign_math(ts, ans)):
         frappe.throw("Invalid security answer.")
-    sid = (slip_id or "").strip()
-    if not sid or not frappe.db.exists("Parent Consent Slip", sid):
-        frappe.throw("Consent slip not found.")
-    doc = frappe.get_doc("Parent Consent Slip", sid, ignore_permissions=True)
-    if (student_id or "").strip().lower() not in f"{doc.student} {doc.student_name}".lower():
-        frappe.throw("Student details do not match this slip.")
-    tok = doc.consent_token or make_token(sid)
-    return {"url": f"/parent-consent?slip={urllib.parse.quote(sid)}&token={tok}"}
+
+    key = (slip_or_contact or "").strip()
+    st_q = (student_id or "").strip().lower()
+    if not key or not st_q:
+        frappe.throw("Please enter both your Slip ID (or Mobile/Email) and Student Name or ID.")
+
+    orig = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        matches = []
+        # 1. Direct match by Consent Slip ID
+        if frappe.db.exists("Parent Consent Slip", key):
+            doc = frappe.get_doc("Parent Consent Slip", key)
+            if st_q in f"{doc.student} {doc.student_name}".lower():
+                matches.append(doc)
+        else:
+            # 2. Search by Guardian Mobile digits or Guardian Email + Student Name/ID
+            digits = "".join(ch for ch in key if ch.isdigit())
+            tail = digits[-9:] if len(digits) >= 9 else digits
+            all_slips = frappe.get_all(
+                "Parent Consent Slip",
+                fields=["name", "student", "student_name", "event_ref", "guardian_mobile", "guardian_email", "consent_status", "consent_token"],
+                order_by="creation desc",
+                limit_page_length=250,
+            )
+            for s in all_slips:
+                if st_q not in f"{s.student} {s.student_name}".lower():
+                    continue
+                s_digits = "".join(ch for ch in (s.guardian_mobile or "") if ch.isdigit())
+                s_email = (s.guardian_email or "").strip().lower()
+                if (tail and tail in s_digits) or ("@" in key and key.lower() == s_email):
+                    matches.append(s)
+
+        if not matches:
+            frappe.throw("No matching consent slip found. Check your Slip ID / Mobile / Email and Student Name.")
+
+        if len(matches) == 1:
+            m = matches[0]
+            sid = m.name
+            tok = m.consent_token or make_token(sid)
+            return {"url": f"/parent-consent?slip={urllib.parse.quote(sid)}&token={tok}"}
+
+        items = []
+        for m in matches:
+            tok = m.consent_token or make_token(m.name)
+            ev_title = frappe.db.get_value("Event", m.event_ref, "subject") if m.event_ref else m.event_ref
+            items.append({
+                "slip": m.name,
+                "student": m.student_name,
+                "event": ev_title or "Sports Event",
+                "status": m.consent_status,
+                "url": f"/parent-consent?slip={urllib.parse.quote(m.name)}&token={tok}",
+            })
+        return {"multiple": items}
+    finally:
+        frappe.set_user(orig)
 
 def get_context(context):
     context.no_cache = 1

@@ -3,24 +3,51 @@
 {% block page_content %}
 <div style="max-width:520px;margin:24px auto;padding:18px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;">
 {% if show_lookup %}
-  <h3>Find Parent Consent Slip</h3>
+  <h3 style="margin-top:0;font-weight:800;">Find Parent Consent Slip</h3>
+  <p style="font-size:13px;color:#475569;">Enter your <b>Consent Slip ID</b> (e.g. <code>CONSENT-26-00001</code>) <b>OR</b> your registered <b>Mobile Number / Email</b> along with your child's name.</p>
   <input id="hp" style="display:none">
-  <input id="lk-s" class="form-control mb-2" placeholder="Consent Slip ID (e.g. CONSENT-26-00001)">
-  <input id="lk-st" class="form-control mb-2" placeholder="Student Name or ID">
+  <input id="lk-s" class="form-control mb-2" placeholder="Consent Slip ID OR Parent Mobile / Email *">
+  <input id="lk-st" class="form-control mb-2" placeholder="Student Name or ID *">
   <label>Security Check: <b>{{ q_text }} = ?</b></label>
-  <input id="lk-a" type="number" class="form-control mb-3">
-  <button id="lk-btn" class="btn btn-primary w-100">Open Consent Slip</button>
+  <input id="lk-a" type="number" class="form-control mb-3" placeholder="Enter answer">
+  <button id="lk-btn" class="btn btn-primary w-100" style="font-weight:700;">Find &amp; Open Consent Slip</button>
+  <div id="lk-results" class="mt-3"></div>
   <script>
   document.getElementById("lk-btn").onclick = () => {
-    const q = new URLSearchParams({slip_id: document.getElementById("lk-s").value, student_id: document.getElementById("lk-st").value, hp: document.getElementById("hp").value, ans: document.getElementById("lk-a").value, ts: "{{ q_ts }}", sig: "{{ q_sig }}"});
+    const q = new URLSearchParams({
+      slip_or_contact: document.getElementById("lk-s").value,
+      student_id: document.getElementById("lk-st").value,
+      hp: document.getElementById("hp").value,
+      ans: document.getElementById("lk-a").value,
+      ts: "{{ q_ts }}",
+      sig: "{{ q_sig }}"
+    });
     fetch("/api/method/a1its_schoolsports.www.parent_consent.find_slip?" + q).then(r=>r.json()).then(d=>{
-      if (d.message && d.message.url) location.href = d.message.url; else alert("Not found or wrong check.");
+      const msg = d.message || {};
+      if (msg.url) {
+        location.href = msg.url;
+      } else if (msg.multiple) {
+        document.getElementById("lk-results").innerHTML = msg.multiple.map(x =>
+          `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:8px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;">
+            <div><b>${x.event}</b> (${x.slip})<br><small>${x.student} &bull; <b>${x.status}</b></small></div>
+            <a href="${x.url}" class="btn btn-xs btn-primary">Open</a>
+          </div>`
+        ).join("");
+      } else {
+        let err = "No matching slip found or incorrect security check.";
+        if (d && d._server_messages) { try { err = JSON.parse(JSON.parse(d._server_messages)[0]).message || err; } catch (e) {} }
+        alert(err);
+      }
     });
   };
   </script>
 {% elif not valid %}
   <div class="alert alert-danger">{{ err }}</div>
 {% else %}
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <span style="background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:3px 9px;border-radius:12px;font-size:11.5px;font-weight:800;">Slip Ref: {{ slip.name }}</span>
+    <span style="font-size:11.5px;color:#64748b;font-weight:700;">ID: {{ slip.student }}</span>
+  </div>
   <h3 style="margin-top:0;font-weight:800;">{{ slip.student_name }} — Fixture Consent</h3>
   {% if ev %}
   <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:11px 12px;margin-bottom:14px;font-size:13.5px;">
@@ -37,7 +64,7 @@
   </div>
   {% endif %}
   {% if slip.consent_status != "Pending" %}
-    <div class="alert alert-success">Submitted: <b>{{ slip.consent_status }}</b> ({{ slip.travel_arrangement }})</div>
+    <div class="alert alert-success">Submitted ({{ slip.name }}): <b>{{ slip.consent_status }}</b> ({{ slip.travel_arrangement }})</div>
   {% else %}
     <div id="box">
       <label>Guardian Full Name *</label>
@@ -59,7 +86,7 @@
       if (!g) return alert("Enter Guardian Name");
       const q = new URLSearchParams({slip_id:"{{ slip.name }}", token:"{{ token }}", status:st, guardian:g, travel:document.getElementById("g-trav").value, medical:document.getElementById("g-med").checked?1:0});
       fetch("/api/method/a1its_schoolsports.www.parent_consent.save_decision?" + q).then(r=>r.json()).then(d=>{
-        if (d.message && d.message.ok) document.getElementById("box").innerHTML = '<div class="alert alert-success">Saved: <b>' + st + '</b></div>';
+        if (d.message && d.message.ok) document.getElementById("box").innerHTML = '<div class="alert alert-success">Saved ({{ slip.name }}): <b>' + st + '</b></div>';
       });
     }
     </script>
