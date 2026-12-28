@@ -83,11 +83,12 @@
         </div>
         <input id="c-period" class="ssm-in" placeholder="Period / Half / Innings / Heat (e.g. 2nd Half, Final)">
 
+        <datalist id="ssm-team-list"></datalist>
         <!-- TEAM / CRICKET INPUTS -->
         <div id="c-team-fields">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <input id="c-ht" class="ssm-in" placeholder="Home Team / Batting 1st *">
-            <input id="c-at" class="ssm-in" placeholder="Away Team / Batting 2nd *">
+            <input id="c-ht" list="ssm-team-list" class="ssm-in" placeholder="Home Team / Batting 1st *">
+            <input id="c-at" list="ssm-team-list" class="ssm-in" placeholder="Away Team / Batting 2nd *">
             <input type="number" id="c-hs" class="ssm-in" placeholder="Home Score / Runs" value="0">
             <input type="number" id="c-as" class="ssm-in" placeholder="Away Score / Runs" value="0">
           </div>
@@ -114,19 +115,19 @@
           <div style="font-size:11.5px;font-weight:700;color:#0f766e;margin-bottom:6px;">Top 3 Finishers (Auto-Awards House Points):</div>
           <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr 0.6fr;gap:5px;margin-bottom:6px;">
             <input id="tr-a1" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="1st Athlete">
-            <input id="tr-h1" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
+            <input id="tr-h1" list="ssm-team-list" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
             <input id="tr-m1" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="Time/Mark">
             <input type="number" id="tr-p1" class="ssm-in" style="margin:0;padding:0 5px;font-size:12.5px;" value="10">
           </div>
           <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr 0.6fr;gap:5px;margin-bottom:6px;">
             <input id="tr-a2" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="2nd Athlete">
-            <input id="tr-h2" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
+            <input id="tr-h2" list="ssm-team-list" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
             <input id="tr-m2" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="Time/Mark">
             <input type="number" id="tr-p2" class="ssm-in" style="margin:0;padding:0 5px;font-size:12.5px;" value="7">
           </div>
           <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr 0.6fr;gap:5px;margin-bottom:8px;">
             <input id="tr-a3" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="3rd Athlete">
-            <input id="tr-h3" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
+            <input id="tr-h3" list="ssm-team-list" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
             <input id="tr-m3" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="Time/Mark">
             <input type="number" id="tr-p3" class="ssm-in" style="margin:0;padding:0 5px;font-size:12.5px;" value="5">
           </div>
@@ -356,6 +357,11 @@
                     if (curS2 && MOBILE_SPORT_LAYOUTS[curS2]) document.getElementById("ev-sport").value = curS2;
                     document.getElementById("c-sport").onchange();
                 }
+
+                // Populate team & house autocomplete datalist
+                const teamOpts = (m.team_suggestions || []).map((t) => `<option value="${esc(t)}">`).join("");
+                const dl = document.getElementById("ssm-team-list");
+                if (dl) dl.innerHTML = teamOpts;
 
                 // Populate dropdowns
                 const houses = m.houses || [];

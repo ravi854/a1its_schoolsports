@@ -227,8 +227,24 @@ def get_mobile_feed(search=""):
                 {"sport_name": "Cricket", "scoreboard_layout": "Cricket (Runs / Wickets / Overs)"},
             ]
 
+        team_suggestions = []
+        school_nm = (frappe.db.get_single_value("Global Defaults", "default_company") or "").strip()
+        if school_nm:
+            team_suggestions.append(school_nm)
+        for h in houses:
+            hn = (h.get("house_name") or h.get("name") or "").strip()
+            if hn and hn not in team_suggestions:
+                team_suggestions.append(hn)
+        if frappe.db.exists("DocType", "Sports Match Result"):
+            for r in frappe.get_all("Sports Match Result", fields=["home_team", "away_team"], order_by="creation desc", limit_page_length=150):
+                for t in (r.get("home_team"), r.get("away_team")):
+                    tv = (t or "").strip()
+                    if tv and tv != "Track Final" and tv not in team_suggestions:
+                        team_suggestions.append(tv)
+
         return {
             "sports": sports,
+            "team_suggestions": sorted(team_suggestions),
             "events": events,
             "houses": houses,
             "groups": groups,
