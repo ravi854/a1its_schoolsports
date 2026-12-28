@@ -149,8 +149,28 @@
 
         if (!f) {
             document.getElementById("sb-feat-meta").textContent = `${curSport.toUpperCase()} SCOREBOARD`;
-            bodyEl.innerHTML = `<div class="sb-match-grid"><div class="sb-team">No Scores Posted Yet</div><div class="sb-score-box"><span class="sb-num">0</span><span class="sb-sep">-</span><span class="sb-num">0</span></div><div class="sb-team">Ready for Kick-Off</div></div>`;
-            notesEl.textContent = "";
+            if (curSport === "Cricket") {
+                hero.classList.add("cricket");
+                periodEl.textContent = "1st Innings";
+                periodEl.style.display = "inline-block";
+                bodyEl.innerHTML = `<div class="sb-match-grid"><div><div class="sb-team">Batting 1st</div><div class="sb-sub">Overs: 0.0 &bull; CRR: 0.00</div></div><div class="sb-score-box"><span class="sb-num">0/0</span><span class="sb-sep">vs</span><span class="sb-num">0/0</span></div><div><div class="sb-team">Bowling / Batting 2nd</div><div class="sb-sub">Overs: 0.0 &bull; CRR: 0.00</div></div></div>`;
+                notesEl.textContent = "Post Cricket Runs, Wickets & Overs via + Post Score (Coach)";
+            } else if (curSport === "Athletics" || curSport === "Swimming") {
+                hero.classList.add("track");
+                periodEl.textContent = "Heat / Final";
+                periodEl.style.display = "inline-block";
+                bodyEl.innerHTML = `<div style="font-size:22px;font-weight:900;color:#fff;margin-top:8px;">${curSport} Track &amp; Lane Leaderboard</div><table class="sb-lane-tbl"><thead><tr><th>Place</th><th>Athlete</th><th>Sports House</th><th>Time / Mark</th><th>House Pts</th></tr></thead><tbody><tr><td><b style="color:#fbbf24;">🥇 1st</b></td><td style="color:#94a3b8;">Awaiting Finishers...</td><td>-</td><td>00.00s</td><td>+10 pts</td></tr><tr><td><b style="color:#fbbf24;">🥈 2nd</b></td><td style="color:#94a3b8;">-</td><td>-</td><td>00.00s</td><td>+7 pts</td></tr><tr><td><b style="color:#fbbf24;">🥉 3rd</b></td><td style="color:#94a3b8;">-</td><td>-</td><td>00.00s</td><td>+5 pts</td></tr></tbody></table>`;
+                notesEl.textContent = "Post Podium Finishers & Times via + Post Score (Coach)";
+            } else if (curSport === "Rugby") {
+                hero.classList.add("rugby");
+                periodEl.textContent = "1st Half";
+                periodEl.style.display = "inline-block";
+                bodyEl.innerHTML = `<div class="sb-match-grid"><div><div class="sb-team">Home XV</div><div class="sb-sub">TRIES &bull; CONVERSIONS &bull; PENALTIES</div></div><div class="sb-score-box"><span class="sb-num">0</span><span class="sb-sep">-</span><span class="sb-num">0</span></div><div><div class="sb-team">Away XV</div><div class="sb-sub">TRIES &bull; CONVERSIONS &bull; PENALTIES</div></div></div>`;
+                notesEl.textContent = "Ready for Kick-Off";
+            } else {
+                bodyEl.innerHTML = `<div class="sb-match-grid"><div><div class="sb-team">Home Team</div><div class="sb-sub">HOME</div></div><div class="sb-score-box"><span class="sb-num">0</span><span class="sb-sep">-</span><span class="sb-num">0</span></div><div><div class="sb-team">Away Team</div><div class="sb-sub">AWAY</div></div></div>`;
+                notesEl.textContent = "Ready for Kick-Off";
+            }
             return;
         }
 
