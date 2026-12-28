@@ -28,7 +28,7 @@ def get_context(context):
         )
         for ev in events:
             q_loc = (ev.get("venue_geo") or ev.get("venue_address") or ev.get("venue_location") or "").strip()
-            ev["map_url"] = f"https://google.com{urllib.parse.quote(q_loc)}" if q_loc else ""
+            ev["map_url"] = "https://google.com" + urllib.parse.quote(q_loc) if q_loc else ""
 
         # 2. Recent Match Results & Live House Standings
         results, standings = [], []

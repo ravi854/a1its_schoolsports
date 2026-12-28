@@ -130,7 +130,7 @@ def get_mobile_feed(search=""):
         events = frappe.get_all("Event", filters={"status": ["!=", "Cancelled"]}, fields=ev_fields, order_by="starts_on desc", limit_page_length=40)
         for ev in events:
             q_loc = (ev.get("venue_geo") or ev.get("venue_address") or ev.get("venue_location") or "").strip()
-            ev["map_url"] = f"https://google.com{urllib.parse.quote(q_loc)}" if q_loc else ""
+            ev["map_url"] = "https://google.com" + urllib.parse.quote(q_loc) if q_loc else ""
         houses = frappe.get_all("Student Batch Name", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Batch Name") else []
         groups = frappe.get_all("Student Group", pluck="name", order_by="name asc", limit_page_length=100) if frappe.db.exists("DocType", "Student Group") else []
 

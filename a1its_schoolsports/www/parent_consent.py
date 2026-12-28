@@ -119,7 +119,7 @@ def get_context(context):
     context.venue_name = v_name
     context.venue_address = v_addr
     context.venue_geo = v_geo
-    context.map_url = f"https://google.com{urllib.parse.quote(q_loc)}" if q_loc else ""
+    context.map_url = "https://google.com" + urllib.parse.quote(q_loc) if q_loc else ""
 
 @frappe.whitelist(allow_guest=True)
 def save_decision(slip_id, token, status, guardian, travel, medical=0):
