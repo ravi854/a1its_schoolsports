@@ -77,15 +77,58 @@
       <!-- SUB-PANEL 1: LIVE SCORE -->
       <div class="ssm-subpanel active" id="sp-score">
         <h4>Record Live Match / Track Score</h4>
-        <select id="c-sport" class="ssm-in"><option>Hockey</option><option>Athletics</option><option>Netball</option><option>Rugby</option><option>Soccer</option><option>Swimming</option><option>Cricket</option><option>Other</option></select>
-        <input id="c-age" class="ssm-in" placeholder="Age Bracket (e.g. Under-15)">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <input id="c-ht" class="ssm-in" placeholder="Home Team / House *">
-          <input id="c-at" class="ssm-in" placeholder="Away Team / House *">
-          <input type="number" id="c-hs" class="ssm-in" value="0">
-          <input type="number" id="c-as" class="ssm-in" value="0">
+          <select id="c-sport" class="ssm-in"><option>Hockey</option><option>Athletics</option><option>Netball</option><option>Rugby</option><option>Soccer</option><option>Swimming</option><option>Cricket</option><option>Other</option></select>
+          <input id="c-age" class="ssm-in" placeholder="Age Group (e.g. U15)">
         </div>
-        <input id="c-note" class="ssm-in" placeholder="Goal Scorers / Race Time / Notes">
+        <input id="c-period" class="ssm-in" placeholder="Period / Half / Innings / Heat (e.g. 2nd Half, Final)">
+
+        <!-- TEAM / CRICKET INPUTS -->
+        <div id="c-team-fields">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="c-ht" class="ssm-in" placeholder="Home Team / Batting 1st *">
+            <input id="c-at" class="ssm-in" placeholder="Away Team / Batting 2nd *">
+            <input type="number" id="c-hs" class="ssm-in" placeholder="Home Score / Runs" value="0">
+            <input type="number" id="c-as" class="ssm-in" placeholder="Away Score / Runs" value="0">
+          </div>
+        </div>
+
+        <!-- CRICKET EXTRA FIELDS -->
+        <div id="c-cricket-fields" style="display:none;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input type="number" id="c-hw" class="ssm-in" placeholder="Home Wickets (0-10)" value="0">
+            <input type="number" id="c-aw" class="ssm-in" placeholder="Away Wickets (0-10)" value="0">
+            <input id="c-ho" class="ssm-in" placeholder="Home Overs (e.g. 20.0)">
+            <input id="c-ao" class="ssm-in" placeholder="Away Overs (e.g. 18.4)">
+          </div>
+          <input id="c-target" class="ssm-in" placeholder="Target / Chasing Note (e.g. Need 18 off 8 balls)">
+        </div>
+
+        <!-- ATHLETICS / SWIMMING PODIUM FIELDS -->
+        <div id="c-track-fields" style="display:none;">
+          <input id="c-race" class="ssm-in" placeholder="Race / Field Event Name (e.g. Boys U15 100m Final) *">
+          <div style="font-size:11.5px;font-weight:700;color:#0f766e;margin-bottom:6px;">Top 3 Finishers (Auto-Awards House Points):</div>
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr 0.6fr;gap:5px;margin-bottom:6px;">
+            <input id="tr-a1" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="1st Athlete">
+            <input id="tr-h1" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
+            <input id="tr-m1" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="Time/Mark">
+            <input type="number" id="tr-p1" class="ssm-in" style="margin:0;padding:0 5px;font-size:12.5px;" value="10">
+          </div>
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr 0.6fr;gap:5px;margin-bottom:6px;">
+            <input id="tr-a2" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="2nd Athlete">
+            <input id="tr-h2" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
+            <input id="tr-m2" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="Time/Mark">
+            <input type="number" id="tr-p2" class="ssm-in" style="margin:0;padding:0 5px;font-size:12.5px;" value="7">
+          </div>
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr 0.6fr;gap:5px;margin-bottom:8px;">
+            <input id="tr-a3" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="3rd Athlete">
+            <input id="tr-h3" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="House">
+            <input id="tr-m3" class="ssm-in" style="margin:0;padding:0 7px;font-size:12.5px;" placeholder="Time/Mark">
+            <input type="number" id="tr-p3" class="ssm-in" style="margin:0;padding:0 5px;font-size:12.5px;" value="5">
+          </div>
+        </div>
+
+        <input id="c-note" class="ssm-in" placeholder="Goal Scorers / Top Batters / Record Notes">
         {% if require_coach_pin %}<input type="password" id="c-pin" class="ssm-in" inputmode="numeric" placeholder="Coach Security PIN *">{% endif %}
         <div class="ssm-sec-bar">
           <span style="font-size:12.5px;font-weight:700;color:#0f2428;">Anti-Spam Check: <b>{{ q_text }} = ?</b></span>
@@ -332,17 +375,45 @@
     document.getElementById("ssm-go").onclick = refreshMobile;
     document.getElementById("ssm-q").onkeyup = (e) => { if (e.key === "Enter") refreshMobile(); };
 
+    document.getElementById("c-sport").onchange = function () {
+        const sp = this.value;
+        const isCric = sp === "Cricket";
+        const isTrack = sp === "Athletics" || sp === "Swimming";
+        document.getElementById("c-cricket-fields").style.display = isCric ? "block" : "none";
+        document.getElementById("c-track-fields").style.display = isTrack ? "block" : "none";
+        document.getElementById("c-team-fields").style.display = isTrack ? "none" : "block";
+    };
+
     // 1. Live Score Submit
     document.getElementById("c-post").onclick = () => {
         const ans = (document.getElementById("c-ans")?.value || "").trim();
         if (!ans) return alert("Please solve the Anti-Spam Security Check first.");
+        const sp = document.getElementById("c-sport").value;
+        const isTrack = sp === "Athletics" || sp === "Swimming";
+        const lanes = [];
+        if (isTrack) {
+            [1, 2, 3].forEach((pos) => {
+                const ath = (document.getElementById("tr-a" + pos)?.value || "").trim();
+                const hse = (document.getElementById("tr-h" + pos)?.value || "").trim();
+                const mrk = (document.getElementById("tr-m" + pos)?.value || "").trim();
+                const pts = parseInt(document.getElementById("tr-p" + pos)?.value || "0", 10) || 0;
+                if (ath || hse) lanes.push({ pos, athlete: ath || "Athlete", house: hse, mark: mrk, points: pts });
+            });
+        }
         const q = new URLSearchParams({
-            sport: document.getElementById("c-sport").value,
+            sport: sp,
             age_group: document.getElementById("c-age").value,
-            home_team: document.getElementById("c-ht").value,
-            away_team: document.getElementById("c-at").value,
+            match_period: document.getElementById("c-period").value,
+            home_team: isTrack ? document.getElementById("c-race").value : document.getElementById("c-ht").value,
+            away_team: isTrack ? "Track Final" : document.getElementById("c-at").value,
             home_score: document.getElementById("c-hs").value,
             away_score: document.getElementById("c-as").value,
+            home_wickets: document.getElementById("c-hw").value,
+            home_overs: document.getElementById("c-ho").value,
+            away_wickets: document.getElementById("c-aw").value,
+            away_overs: document.getElementById("c-ao").value,
+            target_runs: document.getElementById("c-target").value,
+            lane_results_json: JSON.stringify(lanes),
             highlights: document.getElementById("c-note").value,
             coach_pin: (document.getElementById("c-pin")?.value || "").trim(),
             hp: document.getElementById("ssm-hp").value || "",

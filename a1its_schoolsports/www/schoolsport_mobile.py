@@ -358,20 +358,23 @@ def submit_mobile_consent(slip_id, token, decision, guardian_name, travel_mode, 
         frappe.set_user(orig_user)
 
 @frappe.whitelist(allow_guest=True)
-def submit_mobile_score(sport, home_team, away_team, home_score=0, away_score=0, age_group="", highlights="", coach_pin="", hp="", ans="", ts="", sig=""):
+def submit_mobile_score(sport, home_team, away_team="", home_score=0, away_score=0, age_group="", match_period="", home_wickets=0, home_overs="", away_wickets=0, away_overs="", target_runs="", lane_results_json="[]", highlights="", coach_pin="", hp="", ans="", ts="", sig=""):
     _check_rate_limit("score", limit=15, window=600)
     _verify_human(hp=hp, ans=ans, ts=ts, sig=sig, min_dwell=3)
     _verify_coach_pin(coach_pin)
-    ht, at = (home_team or "").strip()[:60], (away_team or "").strip()[:60]
+    sp = (sport or "Hockey")[:40]
+    ht = (home_team or "").strip()[:60]
+    at = (away_team or ("Track Final" if sp in ("Athletics", "Swimming") else "")).strip()[:60]
     if not ht or not at:
-        frappe.throw("Enter both Home Team / House and Away Team / House.")
+        frappe.throw("Enter the Event / Home Team and Away Team / Division.")
 
     orig_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
-        doc = frappe.get_doc({
+        meta = frappe.get_meta("Sports Match Result")
+        payload = {
             "doctype": "Sports Match Result",
-            "sport": (sport or "Hockey")[:40],
+            "sport": sp,
             "age_group": (age_group or "").strip()[:40] or None,
             "match_date": today(),
             "home_team": ht,
@@ -379,7 +382,22 @@ def submit_mobile_score(sport, home_team, away_team, home_score=0, away_score=0,
             "home_score": cint(home_score),
             "away_score": cint(away_score),
             "highlights": (highlights or "").strip()[:240],
-        })
+        }
+        if meta.has_field("match_period") and (match_period or "").strip():
+            payload["match_period"] = match_period.strip()[:40]
+        if meta.has_field("home_wickets"):
+            payload["home_wickets"] = cint(home_wickets)
+        if meta.has_field("home_overs") and (home_overs or "").strip():
+            payload["home_overs"] = home_overs.strip()[:20]
+        if meta.has_field("away_wickets"):
+            payload["away_wickets"] = cint(away_wickets)
+        if meta.has_field("away_overs") and (away_overs or "").strip():
+            payload["away_overs"] = away_overs.strip()[:20]
+        if meta.has_field("target_runs") and (target_runs or "").strip():
+            payload["target_runs"] = target_runs.strip()[:60]
+        if meta.has_field("lane_results_json") and (lane_results_json or "").strip() not in ("", "[]"):
+            payload["lane_results_json"] = lane_results_json.strip()
+        doc = frappe.get_doc(payload)
         doc.insert(ignore_permissions=True)
         doc.submit()
         frappe.db.commit()

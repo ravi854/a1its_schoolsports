@@ -18,7 +18,14 @@
   "home_score",
   "away_score",
   "highlights",
-  "amended_from"
+  "amended_from",
+  "match_period",
+  "home_wickets",
+  "home_overs",
+  "away_wickets",
+  "away_overs",
+  "target_runs",
+  "lane_results_json"
  ],
  "fields": [
   {
@@ -95,6 +102,42 @@
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "match_period",
+   "fieldtype": "Data",
+   "label": "Period / Innings / Heat"
+  },
+  {
+   "fieldname": "home_wickets",
+   "fieldtype": "Int",
+   "label": "Home Wickets (Cricket)"
+  },
+  {
+   "fieldname": "home_overs",
+   "fieldtype": "Data",
+   "label": "Home Overs (Cricket)"
+  },
+  {
+   "fieldname": "away_wickets",
+   "fieldtype": "Int",
+   "label": "Away Wickets (Cricket)"
+  },
+  {
+   "fieldname": "away_overs",
+   "fieldtype": "Data",
+   "label": "Away Overs (Cricket)"
+  },
+  {
+   "fieldname": "target_runs",
+   "fieldtype": "Data",
+   "label": "Target Runs / Record Mark"
+  },
+  {
+   "fieldname": "lane_results_json",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Lane / Podium Results (JSON)"
   }
  ],
  "grid_page_length": 50,
@@ -102,7 +145,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-27 10:32:11.123080",
+ "modified": "2026-12-28 14:36:32.424818",
  "modified_by": "Administrator",
  "module": "A1its Schoolsports",
  "name": "Sports Match Result",
