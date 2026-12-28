@@ -4,6 +4,13 @@ from frappe.utils import now_datetime
 
 no_cache = 1
 
+def _google_maps_url(q_loc):
+    q = (q_loc or "").strip()
+    if not q:
+        return ""
+    return urllib.parse.urlunparse(("https", "google.com", "/maps/search/", "", urllib.parse.urlencode({"api": "1", "query": q}), ""))
+
+
 def make_token(slip_id):
     key = str(frappe.local.conf.get("encryption_key") or "sport-consent-key").encode()
     return hmac.new(key, (slip_id or "").encode(), hashlib.sha256).hexdigest()[:20]
@@ -119,7 +126,7 @@ def get_context(context):
     context.venue_name = v_name
     context.venue_address = v_addr
     context.venue_geo = v_geo
-    context.map_url = "https://google.com" + urllib.parse.quote(q_loc) if q_loc else ""
+    context.map_url = _google_maps_url(q_loc)
 
 @frappe.whitelist(allow_guest=True)
 def save_decision(slip_id, token, status, guardian, travel, medical=0):

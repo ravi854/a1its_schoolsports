@@ -4,6 +4,13 @@ from frappe.utils import cint
 
 no_cache = 1
 
+def _google_maps_url(q_loc):
+    q = (q_loc or "").strip()
+    if not q:
+        return ""
+    return urllib.parse.urlunparse(("https", "google.com", "/maps/search/", "", urllib.parse.urlencode({"api": "1", "query": q}), ""))
+
+
 def get_context(context):
     context.no_cache = 1
     context.school_name = frappe.db.get_single_value("Global Defaults", "default_company") or "A1ITS SchoolSports"
@@ -28,7 +35,7 @@ def get_context(context):
         )
         for ev in events:
             q_loc = (ev.get("venue_geo") or ev.get("venue_address") or ev.get("venue_location") or "").strip()
-            ev["map_url"] = "https://google.com" + urllib.parse.quote(q_loc) if q_loc else ""
+            ev["map_url"] = _google_maps_url(q_loc)
 
         # 2. Recent Match Results & Live House Standings
         results, standings = [], []
