@@ -1,7 +1,7 @@
 [
  {
   "charts": [],
-  "content": "[{\"id\": \"sh_hdr_1\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eSchoolSport Hub \\u2014 Sports Day, Rosters, Consent, Gear &amp; Tuckshop\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"sh_sc_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Coach & Sports Admin Hub\", \"col\": 4}}, {\"id\": \"sh_sc_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Fixtures & School Events\", \"col\": 4}}, {\"id\": \"sh_sc_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Parent Consent & Travel Slips\", \"col\": 4}}, {\"id\": \"sh_sc_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sports Certificates\", \"col\": 4}}, {\"id\": \"sh_sc_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Equipment Check-Out & Return\", \"col\": 4}}, {\"id\": \"sh_sc_6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tuckshop & Ticket POS\", \"col\": 4}}, {\"id\": \"sh_sc_7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Parent Consent Web Portal\", \"col\": 4}}, {\"id\": \"sh_sp_1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"sh_card_1\", \"type\": \"card\", \"data\": {\"card_name\": \"1. Rosters, Fixtures & Parent Consent\", \"col\": 6}}, {\"id\": \"sh_card_2\", \"type\": \"card\", \"data\": {\"card_name\": \"2. Live Match Results & Certificates\", \"col\": 6}}, {\"id\": \"sh_card_3\", \"type\": \"card\", \"data\": {\"card_name\": \"3. Equipment & Fixed Assets\", \"col\": 6}}, {\"id\": \"sh_card_4\", \"type\": \"card\", \"data\": {\"card_name\": \"4. Event Budgeting & Tuckshop POS\", \"col\": 6}}]",
+  "content": "[{\"id\": \"sh_hdr_1\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eSchoolSport Hub \\u2014 Sports Day, Rosters, Consent, Gear &amp; Tuckshop\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"sh_sc_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Coach & Sports Admin Hub\", \"col\": 4}}, {\"id\": \"sh_sc_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Fixtures & School Events\", \"col\": 4}}, {\"id\": \"sh_sc_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Parent Consent & Travel Slips\", \"col\": 4}}, {\"id\": \"sh_sc_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sports Certificates\", \"col\": 4}}, {\"id\": \"sh_sc_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Equipment Check-Out & Return\", \"col\": 4}}, {\"id\": \"sh_sc_6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tuckshop & Ticket POS\", \"col\": 4}}, {\"id\": \"sh_sc_7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Parent Consent Web Portal\", \"col\": 4}}, {\"id\": \"sh_sp_1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"sh_card_1\", \"type\": \"card\", \"data\": {\"card_name\": \"1. Rosters, Fixtures & Parent Consent\", \"col\": 6}}, {\"id\": \"sh_card_2\", \"type\": \"card\", \"data\": {\"card_name\": \"2. Live Match Results & Certificates\", \"col\": 6}}, {\"id\": \"sh_card_3\", \"type\": \"card\", \"data\": {\"card_name\": \"3. Equipment & Fixed Assets\", \"col\": 6}}, {\"id\": \"sh_card_4\", \"type\": \"card\", \"data\": {\"card_name\": \"4. Event Budgeting & Tuckshop POS\", \"col\": 6}}, {\"id\": \"cea1bfeb05\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Live Digital Scoreboard (TV / Stadium)\", \"col\": 4}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -346,7 +346,7 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-12-27 08:21:21.673103",
+  "modified": "2026-12-28 14:22:23.071245",
   "module": "A1its Schoolsports",
   "module_onboarding": null,
   "name": "SchoolSport Hub",
@@ -443,18 +443,18 @@
     "url": null
    },
    {
-    "color": "Teal",
+    "color": null,
     "doc_view": "",
     "format": null,
     "icon": null,
     "kanban_board": null,
-    "label": "Parent Consent Web Portal",
-    "link_to": null,
+    "label": "Live Digital Scoreboard (TV / Stadium)",
+    "link_to": "live-scoreboard",
     "report_ref_doctype": null,
     "restrict_to_domain": null,
     "stats_filter": null,
-    "type": "URL",
-    "url": "/parent-consent"
+    "type": "Page",
+    "url": null
    }
   ],
   "standard": 0,

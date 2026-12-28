@@ -1,0 +1,28 @@
+{
+ "content": null,
+ "creation": "2026-12-28 14:22:21.702709",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-28 14:22:21.702709",
+ "modified_by": "Administrator",
+ "module": "A1its Schoolsports",
+ "name": "live-scoreboard",
+ "owner": "Administrator",
+ "page_name": "live-scoreboard",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "All"
+  }
+ ],
+ "script": null,
+ "shared_page": 0,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Live Digital Scoreboard (TV / Stadium)",
+ "type": ""
+}
