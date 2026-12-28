@@ -78,36 +78,21 @@
     {% endfor %}
   </div>
 
-  <div class="sb-clock-bar" id="sb-clock-bar">
+    <div class="sb-clock-bar" id="sb-clock-bar">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
       <div>
-        <div id="sb-timer-title" style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;">Match Clock &amp; Stoppage Timer</div>
-        <div id="sb-match-timer" class="sb-timer-readout paused">35:00</div>
+        <div id="sb-timer-title" style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.8px;">Match Clock</div>
+        <div style="display:flex;align-items:baseline;gap:8px;">
+          <div id="sb-match-timer" class="sb-timer-readout paused">00:00</div>
+          <span id="sb-extra-badge" style="display:none;background:#dc2626;color:#fff;font-size:12px;font-weight:800;padding:2px 7px;border-radius:6px;">+0</span>
+        </div>
       </div>
       <select id="sb-period-sel" class="sb-ctl" style="height:36px;"></select>
-      <select id="sb-preset-min" class="sb-ctl" style="height:36px;" title="Duration / Overs"></select>
-      <div id="sb-splits-box" style="display:none;font-size:12px;color:#5eead4;font-weight:700;max-width:340px;"></div>
+      <select id="sb-preset-min" class="sb-ctl" style="height:36px;" title="Format / Duration"></select>
+      <div id="sb-sub-readout" style="display:none;font-size:12px;color:#5eead4;font-weight:700;max-width:360px;"></div>
     </div>
     <div id="sb-timer-btns" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
   </div>
-
-  <div class="sb-hero" id="sb-hero">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span id="sb-feat-meta" style="font-size:13px;font-weight:800;color:#99f6e4;text-transform:uppercase;">LATEST MATCH / EVENT RESULT</span>
-        <span id="sb-feat-period" class="sb-period-badge" style="display:none;"></span>
-      </div>
-      <span id="sb-updated" style="font-size:12px;color:#94a3b8;">Auto-refreshing every 10s</span>
-    </div>
-    <div id="sb-feat-body"></div>
-    <div id="sb-feat-notes" style="text-align:center;margin-top:12px;font-size:14px;color:#fde68a;font-weight:700;"></div>
-  </div>
-
-  <div class="sb-grid">
-    <div class="sb-panel">
-      <h3 id="sb-st-title">&#127942; Live House &amp; League Standings</h3>
-      <div id="sb-standings"><div style="color:#94a3b8;">Loading standings...</div></div>
-    </div>
     <div class="sb-panel">
       <h3>&#9917; Recent Results &amp; Track Heats</h3>
       <div id="sb-results"><div style="color:#94a3b8;">Loading recent scores...</div></div>
@@ -174,213 +159,177 @@
                 btn.classList.add("active");
                 curSport = btn.dataset.sport || "All";
                 lastSig = "";
-                // Sport-Adaptive Timer Bar: Match Countdown (Field/Court) | Race Stopwatch (Athletics/Swimming) | Over Counter (Cricket)
-    let timerMode = "match"; // "match" | "race" | "cricket"
-    let remSec = 35 * 60;
-    let raceStartMs = 0;
-    let raceElapsedMs = 0;
-    let raceSplits = [];
-    let cricketBalls = 0;
-    let cricketMaxOvers = 20;
-    let timerHandle = null;
+                syncTimerBarForSport(curSport);
+                refreshBoard();
+            };
+        });
+    };
 
-    const playHorn = () => {
+    const playTone = (freqs = [146.83, 220.0, 293.66], duration = 1.1, wave = "sawtooth") => {
         try {
             const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            [146.83, 220.0, 293.66].forEach((freq) => {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = "sawtooth";
+            freqs.forEach((freq) => {
+                const osc = ctx.createOscillator(), gain = ctx.createGain();
+                osc.type = wave;
                 osc.frequency.setValueAtTime(freq, ctx.currentTime);
                 gain.gain.setValueAtTime(0.14, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.15);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 1.15);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start(); osc.stop(ctx.currentTime + duration);
             });
         } catch (e) {}
     };
 
-    const formatRaceMs = (ms) => {
-        const totalCs = Math.floor(Math.max(0, ms) / 10);
-        const mins = String(Math.floor(totalCs / 6000)).padStart(2, "0");
-        const secs = String(Math.floor((totalCs % 6000) / 100)).padStart(2, "0");
-        const cs = String(totalCs % 100).padStart(2, "0");
-        return `${mins}:${secs}.${cs}`;
+    const fmtMMSS = (s) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, "0")}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+    const fmtRaceMs = (ms) => {
+        const cs = Math.floor(Math.max(0, ms) / 10);
+        return `${String(Math.floor(cs / 6000)).padStart(2, "0")}:${String(Math.floor((cs % 6000) / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
+    };
+
+    const resolveSportMode = (spName) => {
+        const s = (spName || "").toLowerCase();
+        const lay = ((SPORT_CONFIGS[spName] || {}).scoreboard_layout || "").toLowerCase();
+        if (s.includes("cricket") || lay.includes("cricket")) return "cricket";
+        if (s.includes("athletic") || s.includes("track") || s.includes("swim") || s.includes("cross") || lay.includes("track")) return "race";
+        if (s.includes("rugby")) return "rugby";
+        if (s.includes("soccer") || s.includes("football") || s.includes("hockey")) return "soccer";
+        if (s.includes("netball") || s.includes("basketball")) return "court";
+        if (s.includes("tennis") || s.includes("badminton") || s.includes("squash")) return "tennis";
+        return "soccer";
     };
 
     const renderTimerReadout = () => {
         const el = document.getElementById("sb-match-timer");
+        const badge = document.getElementById("sb-extra-badge");
+        const sub = document.getElementById("sb-sub-readout");
         if (!el) return;
         el.classList.remove("paused", "ended");
+        badge.style.display = "none";
 
-        if (timerMode === "race") {
-            const curMs = timerHandle ? (raceElapsedMs + (Date.now() - raceStartMs)) : raceElapsedMs;
-            el.textContent = formatRaceMs(curMs);
-            if (!timerHandle) el.classList.add("paused");
-        } else if (timerMode === "cricket") {
-            const ov = Math.floor(cricketBalls / 6);
-            const b = cricketBalls % 6;
+        if (timerMode === "cricket") {
+            const ov = Math.floor(cricketBalls / 6), b = cricketBalls % 6;
+            const rem = Math.max(0, (cricketMaxOvers * 6) - cricketBalls);
             el.textContent = `${ov}.${b} / ${cricketMaxOvers} OV`;
             if (ov >= cricketMaxOvers) el.classList.add("ended");
-        } else {
-            const mins = String(Math.floor(Math.max(0, remSec) / 60)).padStart(2, "0");
-            const secs = String(Math.max(0, remSec) % 60).padStart(2, "0");
-            el.textContent = `${mins}:${secs}`;
-            if (remSec <= 0) el.classList.add("ended");
-            else if (!timerHandle) el.classList.add("paused");
+            sub.style.display = "block";
+            sub.textContent = `Bowled: ${cricketBalls} balls  •  Left: ${rem} balls (${Math.floor(rem / 6)}.${rem % 6} ov)`;
+        } else if (timerMode === "race") {
+            const cur = timerHandle ? (raceElapsedMs + (Date.now() - raceStartMs)) : raceElapsedMs;
+            el.textContent = fmtRaceMs(cur);
+            if (!timerHandle) el.classList.add("paused");
+            sub.style.display = "block";
+            sub.textContent = raceSplits.length ? raceSplits.slice(-4).join("  |  ") : "Ready on starter's gun";
+        } else if (timerMode === "soccer") {
+            el.textContent = fmtMMSS(elapsedSec);
+            if (!timerHandle) el.classList.add("paused");
+            if (stoppageMin > 0) { badge.textContent = `+${stoppageMin}'`; badge.style.display = "inline-block"; }
+            if (elapsedSec >= targetSec) el.classList.add("ended");
+        } else if (timerMode === "rugby") {
+            el.textContent = fmtMMSS(remSec);
+            if (remSec <= 0) el.classList.add("ended"); else if (!timerHandle) el.classList.add("paused");
+            if (sinBinSec > 0) { badge.textContent = `🟨 SIN BIN ${fmtMMSS(sinBinSec)}`; badge.style.display = "inline-block"; }
+        } else if (timerMode === "court") {
+            el.textContent = fmtMMSS(remSec);
+            if (remSec <= 0) el.classList.add("ended"); else if (!timerHandle) el.classList.add("paused");
+            if (shotClockSec > 0) { badge.textContent = `SHOT: ${shotClockSec}s`; badge.style.display = "inline-block"; }
+        } else if (timerMode === "tennis") {
+            el.textContent = shotClockSec > 0 ? `SERVE ${shotClockSec}s` : "IN PLAY";
+            if (shotClockSec > 0 && shotClockSec <= 5) el.classList.add("ended");
         }
     };
-
     const syncTimerBarForSport = (spName) => {
-        const cfg = SPORT_CONFIGS[spName] || {};
-        const lay = cfg.scoreboard_layout || "";
-        const nextMode = lay.includes("Track") ? "race" : (lay.includes("Cricket") ? "cricket" : "match");
-        if (nextMode === timerMode && document.getElementById("sb-timer-btns").innerHTML) return;
-
-        if (timerHandle) {
-            clearInterval(timerHandle);
-            timerHandle = null;
-        }
+        const nextMode = resolveSportMode(spName);
+        const btns = document.getElementById("sb-timer-btns");
+        if (nextMode === timerMode && btns && btns.innerHTML) return;
+        clearAllTimers();
         timerMode = nextMode;
 
         const titleEl = document.getElementById("sb-timer-title");
         const periodSel = document.getElementById("sb-period-sel");
         const presetSel = document.getElementById("sb-preset-min");
-        const splitsBox = document.getElementById("sb-splits-box");
-        const btnsBox = document.getElementById("sb-timer-btns");
+        const sub = document.getElementById("sb-sub-readout");
+        sub.style.display = "none"; sub.textContent = "";
 
-        splitsBox.style.display = "none";
-        splitsBox.textContent = "";
+        if (timerMode === "cricket") {
+            titleEl.textContent = "Cricket Innings & Over Tracker";
+            periodSel.innerHTML = ["1st Innings", "Drinks Break", "Innings Break", "2nd Innings", "Super Over"].map(o => `<option>${o}</option>`).join("");
+            presetSel.innerHTML = [20, 50, 35, 15, 10, 6].map(ov => `<option value="${ov}" ${ov===20?"selected":""}>${ov} Overs</option>`).join("");
+            cricketBalls = 0; cricketMaxOvers = 20;
+            btns.innerHTML = `<button type="button" id="cr-ball" class="sb-ctl sb-ctl-green">+1 Legal Ball</button><button type="button" id="cr-over" class="sb-ctl sb-ctl-amber">+1 Over</button><button type="button" id="cr-undo" class="sb-ctl">-1 Ball</button><button type="button" id="cr-reset" class="sb-ctl">New Innings</button><button type="button" id="cr-horn" class="sb-ctl sb-ctl-red">🔔 Bell</button>`;
+            presetSel.onchange = () => { cricketMaxOvers = parseInt(presetSel.value, 10) || 20; renderTimerReadout(); };
+            document.getElementById("cr-ball").onclick = () => { cricketBalls++; if (cricketBalls === cricketMaxOvers * 6) playTone([523.25, 659.25], 0.9, "sine"); renderTimerReadout(); };
+            document.getElementById("cr-over").onclick = () => { cricketBalls += 6; renderTimerReadout(); };
+            document.getElementById("cr-undo").onclick = () => { cricketBalls = Math.max(0, cricketBalls - 1); renderTimerReadout(); };
+            document.getElementById("cr-reset").onclick = () => { cricketBalls = 0; renderTimerReadout(); };
+            document.getElementById("cr-horn").onclick = () => playTone([523.25, 659.25], 0.9, "sine");
 
-        if (timerMode === "race") {
-            titleEl.textContent = "Official Track & Lane Stopwatch";
-            periodSel.innerHTML = ["Heat 1", "Heat 2", "Heat 3", "Semi-Final", "Final"].map((o) => `<option>${o}</option>`).join("");
-            presetSel.innerHTML = ["100m", "200m", "400m", "800m", "1500m", "4x100m Relay", "50m Freestyle"].map((o) => `<option>${o}</option>`).join("");
-            raceElapsedMs = 0;
-            raceSplits = [];
-            splitsBox.style.display = "block";
-            btnsBox.innerHTML = `
-                <button type="button" id="rc-gun" class="sb-ctl sb-ctl-green">&#128299; Gun Start</button>
-                <button type="button" id="rc-lap" class="sb-ctl sb-ctl-amber">&#127937; Split / Finish</button>
-                <button type="button" id="rc-stop" class="sb-ctl">Stop</button>
-                <button type="button" id="rc-reset" class="sb-ctl">Reset</button>
-            `;
-            document.getElementById("rc-gun").onclick = () => {
-                if (timerHandle) return;
-                playHorn();
-                raceStartMs = Date.now();
-                timerHandle = setInterval(renderTimerReadout, 50);
-                renderTimerReadout();
-            };
-            document.getElementById("rc-lap").onclick = () => {
-                const curMs = timerHandle ? (raceElapsedMs + (Date.now() - raceStartMs)) : raceElapsedMs;
-                if (curMs <= 0) return;
-                raceSplits.push(`#${raceSplits.length + 1}: ${formatRaceMs(curMs)}`);
-                splitsBox.textContent = raceSplits.slice(-4).join("  |  ");
-            };
-            document.getElementById("rc-stop").onclick = () => {
-                if (!timerHandle) return;
-                raceElapsedMs += (Date.now() - raceStartMs);
-                clearInterval(timerHandle);
-                timerHandle = null;
-                renderTimerReadout();
-            };
-            document.getElementById("rc-reset").onclick = () => {
-                if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
-                raceElapsedMs = 0;
-                raceSplits = [];
-                splitsBox.textContent = "";
-                renderTimerReadout();
-            };
-        } else if (timerMode === "cricket") {
-            titleEl.textContent = "Cricket Innings & Over Counter";
-            periodSel.innerHTML = ["1st Innings", "Drinks Break", "Innings Break", "2nd Innings", "Super Over"].map((o) => `<option>${o}</option>`).join("");
-            presetSel.innerHTML = [20, 50, 35, 15, 10, 6].map((ov) => `<option value="${ov}" ${ov === 20 ? "selected" : ""}>${ov} Overs</option>`).join("");
-            cricketBalls = 0;
-            cricketMaxOvers = 20;
-            btnsBox.innerHTML = `
-                <button type="button" id="cr-ball" class="sb-ctl sb-ctl-green">+1 Legal Ball</button>
-                <button type="button" id="cr-over" class="sb-ctl sb-ctl-amber">+1 Over</button>
-                <button type="button" id="cr-undo" class="sb-ctl">-1 Ball</button>
-                <button type="button" id="cr-reset" class="sb-ctl">New Innings</button>
-                <button type="button" id="cr-horn" class="sb-ctl sb-ctl-red">&#128227; Innings Bell</button>
-            `;
-            presetSel.onchange = () => {
-                cricketMaxOvers = parseInt(presetSel.value || "20", 10) || 20;
-                renderTimerReadout();
-            };
-            document.getElementById("cr-ball").onclick = () => {
-                cricketBalls += 1;
-                if (cricketBalls === cricketMaxOvers * 6) playHorn();
-                renderTimerReadout();
-            };
-            document.getElementById("cr-over").onclick = () => {
-                cricketBalls += 6;
-                renderTimerReadout();
-            };
-            document.getElementById("cr-undo").onclick = () => {
-                cricketBalls = Math.max(0, cricketBalls - 1);
-                renderTimerReadout();
-            };
-            document.getElementById("cr-reset").onclick = () => {
-                cricketBalls = 0;
-                renderTimerReadout();
-            };
-            document.getElementById("cr-horn").onclick = playHorn;
+        } else if (timerMode === "race") {
+            titleEl.textContent = "Athletics & Swimming Stopwatch";
+            periodSel.innerHTML = ["Heat 1", "Heat 2", "Heat 3", "Semi-Final", "Final"].map(o => `<option>${o}</option>`).join("");
+            presetSel.innerHTML = ["100m", "200m", "400m", "800m", "1500m", "4x100m Relay", "50m Freestyle"].map(o => `<option>${o}</option>`).join("");
+            raceElapsedMs = 0; raceSplits = [];
+            btns.innerHTML = `<button type="button" id="rc-gun" class="sb-ctl sb-ctl-green">🔫 Gun Start</button><button type="button" id="rc-lap" class="sb-ctl sb-ctl-amber">🏁 Lane Split</button><button type="button" id="rc-stop" class="sb-ctl">Stop</button><button type="button" id="rc-reset" class="sb-ctl">Reset</button>`;
+            document.getElementById("rc-gun").onclick = () => { if (timerHandle) return; playTone([880, 1174.66], 0.25, "square"); raceStartMs = Date.now(); timerHandle = setInterval(renderTimerReadout, 30); renderTimerReadout(); };
+            document.getElementById("rc-lap").onclick = () => { const cur = timerHandle ? (raceElapsedMs + (Date.now() - raceStartMs)) : raceElapsedMs; if (cur > 0) { raceSplits.push(`L${raceSplits.length + 1}: ${fmtRaceMs(cur)}`); renderTimerReadout(); } };
+            document.getElementById("rc-stop").onclick = () => { if (!timerHandle) return; raceElapsedMs += (Date.now() - raceStartMs); clearInterval(timerHandle); timerHandle = null; renderTimerReadout(); };
+            document.getElementById("rc-reset").onclick = () => { clearAllTimers(); raceElapsedMs = 0; raceSplits = []; renderTimerReadout(); };
+
+        } else if (timerMode === "soccer") {
+            titleEl.textContent = "Soccer / Hockey Count-Up Clock";
+            periodSel.innerHTML = ["1st Half", "Half Time", "2nd Half", "Extra Time", "Penalties", "Full Time"].map(o => `<option>${o}</option>`).join("");
+            presetSel.innerHTML = [45, 40, 35, 30, 25].map(m => `<option value="${m}" ${m===45?"selected":""}>${m}m Half</option>`).join("");
+            elapsedSec = 0; targetSec = 45 * 60; stoppageMin = 0;
+            btns.innerHTML = `<button type="button" id="sc-start" class="sb-ctl sb-ctl-green">▶ Kick-Off</button><button type="button" id="sc-pause" class="sb-ctl sb-ctl-amber">❚❚ Pause</button><button type="button" id="sc-stoppage" class="sb-ctl">+1m Added</button><button type="button" id="sc-2nd" class="sb-ctl">2nd Half</button><button type="button" id="sc-reset" class="sb-ctl">Reset</button><button type="button" id="sc-whistle" class="sb-ctl sb-ctl-red">📣 Whistle</button>`;
+            presetSel.onchange = () => { targetSec = (parseInt(presetSel.value, 10) || 45) * 60; renderTimerReadout(); };
+            document.getElementById("sc-start").onclick = () => { if (!timerHandle) { timerHandle = setInterval(() => { elapsedSec++; renderTimerReadout(); }, 1000); renderTimerReadout(); } };
+            document.getElementById("sc-pause").onclick = () => { if (timerHandle) { clearInterval(timerHandle); timerHandle = null; } renderTimerReadout(); };
+            document.getElementById("sc-stoppage").onclick = () => { stoppageMin++; renderTimerReadout(); };
+            document.getElementById("sc-2nd").onclick = () => { clearAllTimers(); const h = parseInt(presetSel.value, 10) || 45; elapsedSec = h * 60; targetSec = h * 120; stoppageMin = 0; periodSel.value = "2nd Half"; renderTimerReadout(); };
+            document.getElementById("sc-reset").onclick = () => { clearAllTimers(); elapsedSec = 0; stoppageMin = 0; targetSec = (parseInt(presetSel.value, 10) || 45) * 60; renderTimerReadout(); };
+            document.getElementById("sc-whistle").onclick = () => playTone([2600, 2750], 0.55, "sine");
+
+        } else if (timerMode === "court") {
+            titleEl.textContent = "Netball / Basketball Quarter Clock";
+            periodSel.innerHTML = ["Q1", "Q2", "Half Time", "Q3", "Q4", "Overtime", "Full Time"].map(o => `<option>${o}</option>`).join("");
+            presetSel.innerHTML = [15, 12, 10, 8].map(m => `<option value="${m}" ${m===15?"selected":""}>${m}m Quarter</option>`).join("");
+            remSec = 15 * 60; shotClockSec = 0;
+            btns.innerHTML = `<button type="button" id="ct-start" class="sb-ctl sb-ctl-green">▶ Start</button><button type="button" id="ct-pause" class="sb-ctl sb-ctl-amber">❚❚ Pause</button><button type="button" id="ct-shot24" class="sb-ctl">24s Shot</button><button type="button" id="ct-reset" class="sb-ctl">Reset</button><button type="button" id="ct-buzzer" class="sb-ctl sb-ctl-red">🚨 Buzzer</button>`;
+            presetSel.onchange = () => { clearAllTimers(); remSec = (parseInt(presetSel.value, 10) || 15) * 60; renderTimerReadout(); };
+            document.getElementById("ct-start").onclick = () => { if (!timerHandle && remSec > 0) { timerHandle = setInterval(() => { remSec--; if (shotClockSec > 0) shotClockSec--; renderTimerReadout(); if (remSec <= 0) { clearAllTimers(); playTone([146.83, 220], 1.2); } }, 1000); renderTimerReadout(); } };
+            document.getElementById("ct-pause").onclick = () => { if (timerHandle) { clearInterval(timerHandle); timerHandle = null; } renderTimerReadout(); };
+            document.getElementById("ct-shot24").onclick = () => { shotClockSec = 24; renderTimerReadout(); };
+            document.getElementById("ct-reset").onclick = () => { clearAllTimers(); remSec = (parseInt(presetSel.value, 10) || 15) * 60; shotClockSec = 0; renderTimerReadout(); };
+            document.getElementById("ct-buzzer").onclick = () => playTone([146.83, 220], 1.2);
+
+        } else if (timerMode === "tennis") {
+            titleEl.textContent = "Tennis / Racquet Serve Clock";
+            periodSel.innerHTML = ["Set 1", "Set 2", "Set 3", "Tie-Break", "Final"].map(o => `<option>${o}</option>`).join("");
+            presetSel.innerHTML = ["Best of 3 Sets", "Pro Set (8)", "Fast4", "10-Pt Tie-Break"].map(o => `<option>${o}</option>`).join("");
+            shotClockSec = 0;
+            btns.innerHTML = `<button type="button" id="tn-serve" class="sb-ctl sb-ctl-green">⏱ 25s Serve</button><button type="button" id="tn-change" class="sb-ctl sb-ctl-amber">🪑 90s Changeover</button><button type="button" id="tn-clear" class="sb-ctl">Clear</button>`;
+            const startServe = (s) => { clearAllTimers(); shotClockSec = s; renderTimerReadout(); timerHandle = setInterval(() => { shotClockSec--; renderTimerReadout(); if (shotClockSec <= 0) { clearAllTimers(); playTone([440], 0.4, "sine"); } }, 1000); };
+            document.getElementById("tn-serve").onclick = () => startServe(25);
+            document.getElementById("tn-change").onclick = () => startServe(90);
+            document.getElementById("tn-clear").onclick = () => { clearAllTimers(); shotClockSec = 0; renderTimerReadout(); };
+
         } else {
-            titleEl.textContent = "Match Clock & Stoppage Timer";
-            periodSel.innerHTML = ["1st Half", "Half Time", "2nd Half", "Extra Time", "Q1", "Q2", "Q3", "Q4", "Full Time"].map((o) => `<option>${o}</option>`).join("");
-            presetSel.innerHTML = [45, 40, 35, 30, 25, 20, 15, 10].map((m) => `<option value="${m}" ${m === 35 ? "selected" : ""}>${m} min</option>`).join("");
-            remSec = 35 * 60;
-            btnsBox.innerHTML = `
-                <button type="button" id="tm-start" class="sb-ctl sb-ctl-green">&#9654; Start</button>
-                <button type="button" id="tm-pause" class="sb-ctl sb-ctl-amber">&#10074;&#10074; Pause</button>
-                <button type="button" id="tm-plus1" class="sb-ctl">+1m Stoppage</button>
-                <button type="button" id="tm-reset" class="sb-ctl">Reset</button>
-                <button type="button" id="tm-horn" class="sb-ctl sb-ctl-red">&#128227; Half-Time Horn</button>
-            `;
-            document.getElementById("tm-start").onclick = () => {
-                if (timerHandle || remSec <= 0) return;
-                timerHandle = setInterval(() => {
-                    remSec -= 1;
-                    renderTimerReadout();
-                    if (remSec <= 0) {
-                        clearInterval(timerHandle);
-                        timerHandle = null;
-                        renderTimerReadout();
-                        playHorn();
-                    }
-                }, 1000);
-                renderTimerReadout();
-            };
-            document.getElementById("tm-pause").onclick = () => {
-                if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
-                renderTimerReadout();
-            };
-            document.getElementById("tm-plus1").onclick = () => {
-                remSec += 60;
-                renderTimerReadout();
-            };
-            document.getElementById("tm-reset").onclick = () => {
-                if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
-                const mins = parseInt(presetSel.value || "35", 10) || 35;
-                remSec = mins * 60;
-                renderTimerReadout();
-            };
-            presetSel.onchange = () => document.getElementById("tm-reset").click();
-            document.getElementById("tm-horn").onclick = playHorn;
+            titleEl.textContent = "Rugby Match Clock & Sin Bin";
+            periodSel.innerHTML = ["1st Half", "Half Time", "2nd Half", "Extra Time", "Full Time"].map(o => `<option>${o}</option>`).join("");
+            presetSel.innerHTML = [40, 35, 30, 25, 20, 7].map(m => `<option value="${m}" ${m===35?"selected":""}>${m===7?"7m Sevens":m+"m Half"}</option>`).join("");
+            remSec = 35 * 60; sinBinSec = 0;
+            btns.innerHTML = `<button type="button" id="rg-start" class="sb-ctl sb-ctl-green">▶ Start</button><button type="button" id="rg-pause" class="sb-ctl sb-ctl-amber">❚❚ Pause</button><button type="button" id="rg-sinbin" class="sb-ctl">🟨 Sin Bin</button><button type="button" id="rg-reset" class="sb-ctl">Reset</button><button type="button" id="rg-hooter" class="sb-ctl sb-ctl-red">📣 Hooter</button>`;
+            presetSel.onchange = () => { clearAllTimers(); remSec = (parseInt(presetSel.value, 10) || 35) * 60; renderTimerReadout(); };
+            document.getElementById("rg-start").onclick = () => { if (!timerHandle && remSec > 0) { timerHandle = setInterval(() => { remSec--; if (sinBinSec > 0) sinBinSec--; renderTimerReadout(); if (remSec <= 0) { clearAllTimers(); playTone([146.83, 220, 293.66], 1.2); } }, 1000); renderTimerReadout(); } };
+            document.getElementById("rg-pause").onclick = () => { if (timerHandle) { clearInterval(timerHandle); timerHandle = null; } renderTimerReadout(); };
+            document.getElementById("rg-sinbin").onclick = () => { sinBinSec = parseInt(presetSel.value, 10) === 7 ? 120 : 600; renderTimerReadout(); };
+            document.getElementById("rg-reset").onclick = () => { clearAllTimers(); remSec = (parseInt(presetSel.value, 10) || 35) * 60; sinBinSec = 0; renderTimerReadout(); };
+            document.getElementById("rg-hooter").onclick = () => playTone([146.83, 220, 293.66], 1.2);
         }
 
         periodSel.onchange = function () {
             const pBadge = document.getElementById("sb-feat-period");
-            if (pBadge) {
-                pBadge.textContent = this.value;
-                pBadge.style.display = "inline-block";
-            }
+            if (pBadge) { pBadge.textContent = this.value; pBadge.style.display = "inline-block"; }
         };
-
         renderTimerReadout();
     };
 
