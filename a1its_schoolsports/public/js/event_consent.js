@@ -75,6 +75,25 @@ frappe.ui.form.on("Event", {
 
         if (frm.is_new()) return;
 
+        frm.add_custom_button(__("Capture Venue GPS Location"), () => {
+            if (!navigator.geolocation) {
+                frappe.msgprint(__("GPS geolocation is not supported on this browser."));
+                return;
+            }
+            frappe.show_alert({ message: __("Reading GPS coordinates..."), indicator: "blue" });
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const coords = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+                    frm.set_value("venue_geo", coords);
+                    frappe.show_alert({ message: __("Captured GPS: {0}", [coords]), indicator: "green" });
+                },
+                () => {
+                    frappe.msgprint(__("Could not read GPS location. Allow location permission in your browser or enter Lat, Lng manually."));
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }, __("SchoolSport"));
+
         const q_loc = frm.doc.venue_geo || frm.doc.venue_address || frm.doc.venue_location;
         if (q_loc) {
             frm.add_custom_button(__("Open Venue in Google Maps"), () => {
