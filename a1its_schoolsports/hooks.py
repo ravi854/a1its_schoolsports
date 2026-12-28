@@ -24,6 +24,7 @@ add_to_apps_screen = [
 website_route_rules = [
     {"from_route": "/parent-consent", "to_route": "parent_consent"},
     {"from_route": "/schoolsport-mobile", "to_route": "schoolsport_mobile"},
+    {"from_route": "/scoreboard", "to_route": "scoreboard"},
     {"from_route": "/gear-sign", "to_route": "gear_sign"},
 ]
 
@@ -48,5 +49,6 @@ website_route_rules = [
     {"from_route": "/schoolsport", "to_route": "schoolsport_home"},
     {"from_route": "/parent-consent", "to_route": "parent_consent"},
     {"from_route": "/schoolsport-mobile", "to_route": "schoolsport_mobile"},
+    {"from_route": "/scoreboard", "to_route": "scoreboard"},
     {"from_route": "/gear-sign", "to_route": "gear_sign"},
 ]
