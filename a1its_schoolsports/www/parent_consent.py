@@ -106,10 +106,20 @@ def get_context(context):
     if not hmac.compare_digest(tok, expected):
         context.err = "Invalid security link."
         return
+    ev = frappe.get_doc("Event", doc.event_ref, ignore_permissions=True) if doc.event_ref and frappe.db.exists("Event", doc.event_ref) else None
+    v_name = ((getattr(ev, "venue_location", None) if ev else None) or getattr(doc, "venue_location", None) or "Campus").strip()
+    v_addr = ((getattr(ev, "venue_address", None) if ev else None) or getattr(doc, "venue_address", None) or "").strip()
+    v_geo = ((getattr(ev, "venue_geo", None) if ev else None) or getattr(doc, "venue_geo", None) or "").strip()
+    q_loc = v_geo or v_addr or (v_name if v_name != "Campus" else "")
+
     context.valid = True
     context.slip = doc
     context.token = tok
-    context.ev = frappe.get_doc("Event", doc.event_ref, ignore_permissions=True) if doc.event_ref and frappe.db.exists("Event", doc.event_ref) else None
+    context.ev = ev
+    context.venue_name = v_name
+    context.venue_address = v_addr
+    context.venue_geo = v_geo
+    context.map_url = f"https://google.com{urllib.parse.quote(q_loc)}" if q_loc else ""
 
 @frappe.whitelist(allow_guest=True)
 def save_decision(slip_id, token, status, guardian, travel, medical=0):

@@ -19,7 +19,10 @@
   "travel_arrangement",
   "medical_verified",
   "signed_on",
-  "consent_token"
+  "consent_token",
+  "venue_location",
+  "venue_address",
+  "venue_geo"
  ],
  "fields": [
   {
@@ -98,13 +101,34 @@
    "fieldtype": "Data",
    "hidden": 1,
    "label": "Portal Security Token"
+  },
+  {
+   "fetch_from": "event_ref.venue_location",
+   "fieldname": "venue_location",
+   "fieldtype": "Data",
+   "label": "Venue / Stadium",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "event_ref.venue_address",
+   "fieldname": "venue_address",
+   "fieldtype": "Small Text",
+   "label": "Venue Street Address",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "event_ref.venue_geo",
+   "fieldname": "venue_geo",
+   "fieldtype": "Data",
+   "label": "Venue GPS (Lat, Lng)",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-27 10:32:10.834099",
+ "modified": "2026-12-28 08:40:22.113807",
  "modified_by": "Administrator",
  "module": "A1its Schoolsports",
  "name": "Parent Consent Slip",

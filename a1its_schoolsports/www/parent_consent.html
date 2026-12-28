@@ -21,16 +21,21 @@
 {% elif not valid %}
   <div class="alert alert-danger">{{ err }}</div>
 {% else %}
-  <h3>{{ slip.student_name }} — Fixture Consent</h3>
+  <h3 style="margin-top:0;font-weight:800;">{{ slip.student_name }} — Fixture Consent</h3>
   {% if ev %}
-  {% set q_loc = ev.venue_geo or ev.venue_address or ev.venue_location %}
-  <p><b>Event:</b> {{ ev.subject }}<br>
-  <b>Start:</b> {{ ev.starts_on }}<br>
-  <b>Venue:</b> {{ ev.venue_location or "Campus" }}
-  {% if ev.venue_address %}<br><b>Address:</b> {{ ev.venue_address }}{% endif %}
-  {% if q_loc %}<br><a href="https://google.com{{ q_loc | urlencode }}" target="_blank" class="btn btn-xs btn-info mt-1">&#128506; Open Venue in Google Maps</a>{% endif %}
-  </p>
-{% endif %}
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:11px 12px;margin-bottom:14px;font-size:13.5px;">
+    <div><b>Event:</b> {{ ev.subject }}</div>
+    <div><b>Start:</b> {{ ev.starts_on }}{% if ev.bus_departure_time %} &bull; <b>Bus:</b> {{ ev.bus_departure_time }}{% endif %}</div>
+    <div><b>Venue:</b> {{ venue_name }}</div>
+    {% if venue_address %}<div><b>Address:</b> {{ venue_address }}</div>{% endif %}
+    {% if venue_geo %}<div><b>GPS Coordinates:</b> {{ venue_geo }}</div>{% endif %}
+    {% if map_url %}
+    <div style="margin-top:7px;">
+      <a href="{{ map_url }}" target="_blank" class="btn btn-xs btn-info" style="font-weight:700;">&#128506; Open Venue in Google Maps</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
   {% if slip.consent_status != "Pending" %}
     <div class="alert alert-success">Submitted: <b>{{ slip.consent_status }}</b> ({{ slip.travel_arrangement }})</div>
   {% else %}
