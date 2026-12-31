@@ -12,15 +12,6 @@ fixtures = [
     {"dt": "Desktop Icon", "filters": [["app", "=", "a1its_schoolsports"]]},
 ]
 
-add_to_apps_screen = [
-    {
-        "name": "a1its_schoolsports",
-        "logo": "/assets/a1its_schoolsports/images/schoolsport_logo.svg",
-        "title": "A1ITS SchoolSports",
-        "route": "/desk/schoolsport-hub",
-    }
-]
-
 website_route_rules = [
     {"from_route": "/parent-consent", "to_route": "parent_consent"},
     {"from_route": "/schoolsport-mobile", "to_route": "schoolsport_mobile"},
@@ -51,4 +42,14 @@ website_route_rules = [
     {"from_route": "/schoolsport-mobile", "to_route": "schoolsport_mobile"},
     {"from_route": "/scoreboard", "to_route": "scoreboard"},
     {"from_route": "/gear-sign", "to_route": "gear_sign"},
+]
+
+add_to_apps_screen = [
+    {
+        "name": "a1its_schoolsports",
+        "logo": "/assets/a1its_schoolsports/images/schoolsport_192.png",
+        "title": "SchoolSport Hub",
+        "route": "/desk/schoolsport-hub",
+        "has_permission": "a1its_schoolsports.setup.has_app_permission",
+    }
 ]
