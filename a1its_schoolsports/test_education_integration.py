@@ -32,9 +32,11 @@ class TestEducationIntegration(unittest.TestCase):
                 }
             return None
 
-        with patch.object(bridge.frappe.db, "exists", side_effect=fake_exists), patch.object(
-            bridge.frappe.db, "get_value", side_effect=fake_get_value
-        ):
+        mock_frappe = SimpleNamespace(
+            db=SimpleNamespace(exists=fake_exists, get_value=fake_get_value)
+        )
+
+        with patch.object(bridge, "frappe", mock_frappe):
             bridge.sync_participant_with_education(participant)
 
         self.assertEqual(participant.athlete_name, "Thabo Mokoena")
