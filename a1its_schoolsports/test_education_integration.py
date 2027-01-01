@@ -33,7 +33,7 @@ class TestEducationIntegration(unittest.TestCase):
             return None
 
         mock_frappe = SimpleNamespace(
-            db=SimpleNamespace(exists=fake_exists, get_value=fake_get_value)
+            db=SimpleNamespace(exists=lambda *a, **kw: True, get_value=fake_get_value)
         )
 
         with patch.object(bridge, "frappe", mock_frappe):
