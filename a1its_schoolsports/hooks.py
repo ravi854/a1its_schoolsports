@@ -53,3 +53,9 @@ add_to_apps_screen = [
         "has_permission": "a1its_schoolsports.setup.has_app_permission",
     }
 ]
+
+doc_events = {
+    "Fixture Participant": {
+        "before_validate": "a1its_schoolsports.education_bridge.sync_participant_with_education",
+    }
+}
